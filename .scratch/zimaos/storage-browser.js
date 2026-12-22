@@ -4,6 +4,8 @@
   const $ = id => document.getElementById(id);
   const click = selector => { const el = document.querySelector(selector); assert(el, 'Missing ' + selector); el.click(); };
   async function until(fn) { for (let i = 0; i < 100; i++) { if (fn()) return; await wait(10); } throw Error('Timed out waiting for UI'); }
+  // The closing animation can outlast a fixed pause on a slow machine.
+  async function closed(message) { for (let i = 0; i < 200 && $('storageWindow').open; i++) await wait(10); assert(!$('storageWindow').open, message); }
   try {
     await until(() => window.JenerSession && window.JenerStorage);
     if (mode === 'large-text') document.documentElement.style.fontSize = '200%';
@@ -81,21 +83,20 @@
       assert(req.disks.every(d => req.identities[d]), 'identity pinned in payload');
       status = { ...status, state: 'working', message: 'Making storage…', percent: 35 };
       await JenerStorage.load(); layout();
-      click('#storageNext'); await wait(450); assert(!$('storageWindow').open, 'background closes sheet');
+      click('#storageNext'); await closed('background closes sheet');
       assert($('createStorage').disabled, 'second creation blocked');
       click('[data-storage-resume]'); await wait(450); assert($('storageProgress').value === 35, 'resumes actual progress');
       offline = true; await JenerStorage.load(); assert($('storageProgressMessage').textContent.includes('Connection lost'), 'offline status is honest');
       offline = false; status = { ...status, state: 'done', message: 'Your storage is ready.', percent: 100 }; requested = false;
       await JenerStorage.load(); assert($('storageProgress').value === 100, 'terminal progress');
-      click('#storageNext'); await wait(450);
+      click('#storageNext'); await closed('done closes sheet');
     }
     // A rejected request stays reviewable and clears erase consent.
     posts = []; await start('raid1'); fail = true; click('#storageNext');
     await until(() => !$('storageError').hidden);
     assert(!$('storageErase').checked && $('storageNext').disabled, 'failure requires new review');
     click('#storageBack'); assert(document.querySelector('input[name="storageDisk"]'), 'can go back after failure');
-    const cancel = new Event('cancel', { cancelable: true }); $('storageWindow').dispatchEvent(cancel); await wait(450);
-    assert(!$('storageWindow').open, 'Escape closes sheet');
+    const cancel = new Event('cancel', { cancelable: true }); $('storageWindow').dispatchEvent(cancel); await closed('Escape closes sheet');
     // Disk replacement after selection never inherits consent or identity.
     fail = false; posts = []; await start('raid1');
     disks[1].identity = 'replacement'; await JenerStorage.load(); click('#storageNext');

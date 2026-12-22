@@ -73,6 +73,17 @@ window.addEventListener('load', async () => {
       $('closeSettings').click(); await pause(300);
       $('addApp').click(); await pause(450); sheet($('storeWindow'));
       assert($('storeWindow').scrollWidth <= $('storeWindow').clientWidth + 1, 'Store no overflow');
+      if (compact) {
+        // Dragging the handle down closes the window from any page; it must not press Back.
+        $('storeWindow').querySelector('[data-store-nav="myapps"]').click();
+        const grab = $('storeWindow').querySelector(':scope > .sheet-grabber');
+        grab.setPointerCapture = () => {}; // Synthetic pointers cannot be captured.
+        for (const [type, y] of [['pointerdown', 0], ['pointermove', 120], ['pointerup', 120]]) grab.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientY: y, bubbles: true }));
+        for (let t = 0; t < 30 && $('storeWindow').open; t++) await pause(100);
+        assert(!$('storeWindow').open, 'Dragging the handle closes the App Store');
+        assert($('storePageTitle').textContent === 'My Apps', 'Dragging the handle does not go Back');
+        $('addApp').click(); await pause(450);
+      }
       for (const use of $('storeWindow').querySelectorAll('use')) assert(document.querySelector(use.getAttribute('href')), 'Store symbol resolved');
     }
     overflow('Final');
