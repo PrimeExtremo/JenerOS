@@ -381,7 +381,7 @@ html[data-avatar] { color: var(--ink); }
   .desktop .sheet-grabber::before { content: ''; width: 36px; height: 5px; border-radius: 3px; background: var(--soft); opacity: .45; }
   .desktop .settings-sidebar { display: flex; align-items: center; gap: 6px; flex: none; max-height: none; overflow: visible; margin: 0 0 8px; padding: 4px; border-radius: 999px; }
   .settings-brand { display: none; }
-  .desktop .settings-sidebar nav { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: 2px; padding: 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .desktop .settings-sidebar nav { flex: 1; min-width: 0; max-width: 100%; display: flex; flex-wrap: nowrap; gap: 2px; padding: 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
   .desktop .settings-sidebar nav::-webkit-scrollbar { display: none; }
   .desktop .settings-sidebar nav button { flex: none; min-height: 44px; width: auto; padding: 8px 14px; border-radius: 999px; scroll-snap-align: start; font-size: .875rem !important; }
   .desktop .power-button { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 999px; }
