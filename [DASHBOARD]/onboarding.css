@@ -115,6 +115,8 @@
 @media (max-width: 680px), (max-height: 500px) and (max-width: 960px) {
   .onboarding-main, .setup-page .setup-main { display: block; padding: 0; min-height: 100dvh; }
   .onboarding-page { background: var(--card); }
+  /* Steps slide in from the side; that must not flash a sideways scrollbar. */
+  .setup-page .setup-main { overflow-x: clip; }
   .onboarding-card, .setup-page .setup-card { max-width: none; min-height: var(--visible-height, 100dvh); border: 0; border-radius: 0; box-shadow: none; padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
   .setup-page .setup-layout { max-width: none; gap: 0; }
   .onboarding-page .page-title { overflow-wrap: anywhere; }

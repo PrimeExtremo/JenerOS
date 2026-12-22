@@ -112,6 +112,8 @@ window.JenerStore = (() => {
 </dialog>`);
     win = document.getElementById('storeWindow');
     sheet = document.getElementById('storeCustom');
+    window.JenerSheets?.addGrabber(win);
+    window.JenerSheets?.addGrabber(sheet);
     win.addEventListener('click', onClick);
     win.addEventListener('input', e => { if (e.target.id === 'storeSearch') { query = e.target.value; renderResults(); } });
     win.addEventListener('submit', e => e.preventDefault());
@@ -377,6 +379,7 @@ ${installed(a) ? `<div class="store-app-actions">${actions(a)}</div>` : ''}
     manage.innerHTML = `<form novalidate><h2 id="storeManageTitle">${action === 'install' ? 'Install' : 'Uninstall'} ${esc(a.name)}</h2>
 ${action === 'install' ? '<p>Choose where this app keeps its files.</p><label for="appPool">Storage</label><select id="appPool" name="pool"><option value="">Checking storage...</option></select>' : `<p>Your files stay on this box so you can install this app again.</p><label class="store-delete-choice"><input type="checkbox" name="deleteData"> Delete this app's files too</label><label for="appConfirm">To delete files, type ${esc(id)}</label><input id="appConfirm" name="confirm" autocomplete="off" disabled>`}
 <p role="status" data-manage-status></p><div class="row"><button type="button" class="pill" data-manage-cancel>Cancel</button><button type="submit" class="pill pill-accent"${action === 'install' ? ' disabled' : ''}>${action === 'install' ? 'Install' : 'Uninstall'}</button></div></form>`;
+    window.JenerSheets?.addGrabber(manage);
     manage.querySelector('[data-manage-cancel]').onclick = () => JenerUI.close(manage);
     const form = manage.querySelector('form');
     form.onchange = () => {

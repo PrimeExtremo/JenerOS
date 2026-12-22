@@ -96,6 +96,10 @@
   .storage-warning { padding: 16px; }
   .storage-summary-card { flex-direction: column; gap: 8px; }
 }
+/* Short landscape screens: buttons share one row so the footer stays on screen. */
+@media (max-height: 500px) and (max-width: 960px) {
+  .desktop .storage-actions .pill { flex: 1 1 0; width: auto; }
+}
 @media (prefers-reduced-motion: reduce) { .storage-choice { transition: none; } }
 @media (forced-colors: active) {
   .storage-capacity-bar i, .storage-speed .filled { background: Highlight; }
