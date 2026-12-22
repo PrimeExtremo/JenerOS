@@ -11,3 +11,19 @@
 # Local agent worktrees
 .claude/worktrees/
 .wrangler/
+
+# Working material: kept on disk by whoever makes it, not in the repo
+.scratch/ad-story/
+.scratch/cloud/
+.scratch/logo/
+.scratch/logo-intro/
+.scratch/preview-916/
+.scratch/site-shots/
+.scratch/splash-916/
+.scratch/trailer-blender/
+.scratch/trailer-v1/
+.scratch/marketing/shots/
+# Written by the check scripts
+.scratch/hello/*
+!.scratch/hello/check.sh
+.scratch/security/fixture-results.json

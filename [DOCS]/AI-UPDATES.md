@@ -1165,3 +1165,10 @@ Codex synced classic.html, store.js, store.css, home.css and glass-os.css to the
 **Adding a store app:** also add its web port to `firewall.nft` and its id to both lists.
 
 **Untested:** the firewall change is not in an image and not tried on a box. Check that all six apps open from another device after the next image build.
+
+## 2026-12-22 — Claude: working material untracked
+
+- Untracked 445 files (about 131 MB): trailer, ad and intro renders and their Blender scripts, finished prompts and phase reviews, the launch plan, and output that check scripts write themselves. Paths are in `.gitignore` where new files would land again.
+- **Kept:** every CI fixture and its helpers, all other check scripts, the `.scratch` files that docs or code comments point to, `handoff.md`, `AGENTS.md`, `CLAUDE.md`, `PRODUCT.md` and `.impeccable`.
+- Older entries here and in `handoff.md` still name removed paths. The files are in git history at `fcbef63`: `git checkout fcbef63 -- .scratch/trailer-blender` brings one folder back.
+- History was not rewritten, so clones are not smaller yet.
