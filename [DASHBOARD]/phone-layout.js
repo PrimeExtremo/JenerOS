@@ -22,6 +22,7 @@
 
 // Phone sheets: drag the grabber down to close, like a native bottom sheet.
 // Closing goes through the sheet's own close button so motion and focus stay right.
+// That is the button directly in the header; the App Store's Back sits deeper.
 (() => {
   'use strict';
   const phone = matchMedia('(max-width: 680px), (max-height: 500px) and (max-width: 960px)');
@@ -47,7 +48,7 @@
       if (start === null) return;
       start = null;
       sheet.style.transition = ''; sheet.style.transform = '';
-      if (dy > 80) (sheet.querySelector('#closeSettings, .window-header .icon-button') || { click: () => sheet.close() }).click();
+      if (dy > 80) (sheet.querySelector('.window-header > .icon-button') || { click: () => sheet.close() }).click();
     };
     grabber.addEventListener('pointerup', end);
     grabber.addEventListener('pointercancel', end);
