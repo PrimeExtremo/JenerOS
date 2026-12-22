@@ -25,7 +25,8 @@
 (() => {
   'use strict';
   const phone = matchMedia('(max-width: 680px), (max-height: 500px) and (max-width: 960px)');
-  for (const sheet of document.querySelectorAll('.desktop .settings-window, .desktop .desktop-dialog')) {
+  function addGrabber(sheet) {
+    if (sheet.querySelector(':scope > .sheet-grabber')) return;
     const grabber = document.createElement('div');
     grabber.className = 'sheet-grabber';
     grabber.setAttribute('aria-hidden', 'true');
@@ -51,4 +52,7 @@
     grabber.addEventListener('pointerup', end);
     grabber.addEventListener('pointercancel', end);
   }
+  document.querySelectorAll('.desktop .settings-window, .desktop .desktop-dialog').forEach(addGrabber);
+  // Sheets created later (the App Store) ask for theirs.
+  window.JenerSheets = { addGrabber };
 })();

@@ -1162,6 +1162,12 @@ Codex synced classic.html, store.js, store.css, home.css and glass-os.css to the
 - **Stale tests:** `[CORE]/internal/catalog/validate_test.go` and `.scratch/apps/check-apps.cjs` expected exactly four runnable apps. Both now compare the exact list of app ids, which is stricter than a count.
 - **Workflow:** `checkout`, `setup-go` and `setup-node` moved to v7 (the old versions target Node.js 20).
 
+**Then uncovered:** the phone fixtures had been failing since before the store commit, hidden behind the first error. Fixed in the dashboard, not in the tests:
+- App Store sheets had no drag handle on phones: `store.js` creates them after `phone-layout.js` has run. It now asks for one through `JenerSheets.addGrabber`.
+- Setup steps sliding in flashed a sideways scrollbar, which lifted the bottom sheets (`onboarding.css`).
+- With 200% text, the Settings tabs ran off the screen (`desktop.css`), and on short landscape screens the storage buttons did too (`storage.css`).
+- `storage-browser.js` now waits for the window animation to end before measuring; slow machines measured it mid-animation.
+
 **Adding a store app:** also add its web port to `firewall.nft` and its id to both lists.
 
 **Untested:** the firewall change is not in an image and not tried on a box. Check that all six apps open from another device after the next image build.
