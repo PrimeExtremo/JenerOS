@@ -44,7 +44,9 @@
     };
     async function start(profile) {
       status = {}; requested = false; await JenerStorage.load();
-      click('#createStorage'); await wait(450); layout();
+      click('#createStorage'); await wait(450);
+      // Slow machines may still be animating the window in; measure it at rest.
+      await Promise.all($('storageWindow').getAnimations().map(a => a.finished)); layout();
       click(`[data-storage-choice="${profile === 'single' ? 'single' : 'raid1'}"]`);
       assert($('storageContent').textContent.includes('RAID5 / RAID6'), 'parity is visible');
       assert(!document.querySelector('input[value="raid5"]'), 'parity cannot be chosen');
