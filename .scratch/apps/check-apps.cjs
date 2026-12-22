@@ -14,11 +14,11 @@ assert.doesNotMatch(read(root + 'jenerd.service'), /incus-admin|unix\.socket/);
 assert.match(read(root + 'incus.service.d/jeneros.conf'), /ExecStartPre=\/usr\/bin\/jenerd apps-prepare/);
 assert.match(read(root + 'incus.service.d/jeneros.conf'), /After=.*systemd-sysusers.service.*systemd-tmpfiles-setup.service/);
 const ports = new Set();
-let available = 0;
+const available = [];
 for (const id of fs.readdirSync('[STORE]/apps')) {
   const m=JSON.parse(read(path.join('[STORE]/apps', id, 'app.json')));
   if (!m.available) continue;
-  available++;
+  available.push(id);
   assert.equal(m.auth.type, 'none');
   assert.ok(!ports.has(m.web.host)); ports.add(m.web.host);
   for (const s of m.services) {
@@ -27,6 +27,6 @@ for (const id of fs.readdirSync('[STORE]/apps')) {
     assert.ok(!s.network && !s.devices);
   }
 }
-assert.equal(available, 4);
+assert.deepEqual(available.sort(), ['audiobooks', 'drive', 'home', 'monitor', 'music', 'news', 'notes', 'photos', 'recipes', 'tv']);
 process.env.JENER_UI_FIXTURE = 'apps';
 require('../setup/check-welcome-browser.cjs');
