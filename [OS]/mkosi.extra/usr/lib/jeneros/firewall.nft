@@ -26,7 +26,7 @@ table inet jeneros {
         # Dashboard (HTTP, HTTPS), .local name (mDNS), SSH only answers when the owner turned it on.
         tcp dport { 80, 443 } accept
         # Pinned catalog web ports; listeners exist only for installed apps.
-        tcp dport { 2283, 8081, 8096, 8123 } accept
+        tcp dport { 2283, 3001, 4533, 5230, 8081, 8082, 8096, 8123, 9000, 13378 } accept
         udp dport 5353 accept
         tcp dport 22 ct state new limit rate 6/minute accept
     }

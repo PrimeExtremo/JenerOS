@@ -1153,3 +1153,15 @@ Codex synced classic.html, store.js, store.css, home.css and glass-os.css to the
 **Test box now:** 0.4.4, Photos (system disk) and TV (test pool) running. Extra 8 GB disk `W:\[VMs]\[JENEROS]\jeneros-testdata.vmdk` attached as `sata0:1`; vmx backup `jeneros.vmx.bak-pre-datadisk`. Helpers on the box: `/root/immich.sh check`, `/root/w.sh`, `/root/remount.sh`; Immich test login only in `/root/immich.env`. VM was started headless with `vmrun ... nogui`. Nothing committed.
 
 **Codex should check:** the one-line restore change, and whether the 409 message and the pool `state` should be reworded.
+
+## 2026-12-22 — Claude: checks green again after the six new store apps
+
+**Why:** commit `33507dc` added Monitor, Music, Notes, News, Recipes and Audiobooks to the store only. `checks` has failed since.
+
+- **Real bug:** `firewall.nft` still allowed only the first four app ports, so the box dropped LAN traffic to the six new apps. Added 3001, 4533, 5230, 8082, 9000 and 13378 to `[OS]/mkosi.extra/usr/lib/jeneros/firewall.nft`.
+- **Stale tests:** `[CORE]/internal/catalog/validate_test.go` and `.scratch/apps/check-apps.cjs` expected exactly four runnable apps. Both now compare the exact list of app ids, which is stricter than a count.
+- **Workflow:** `checkout`, `setup-go` and `setup-node` moved to v7 (the old versions target Node.js 20).
+
+**Adding a store app:** also add its web port to `firewall.nft` and its id to both lists.
+
+**Untested:** the firewall change is not in an image and not tried on a box. Check that all six apps open from another device after the next image build.
