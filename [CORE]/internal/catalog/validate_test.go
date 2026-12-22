@@ -3,6 +3,7 @@ package catalog
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -21,13 +22,14 @@ func TestRuntimeManifests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	count := 0
+	want := []string{"audiobooks", "drive", "home", "monitor", "music", "news", "notes", "photos", "recipes", "tv"}
+	var got []string
 	ports := map[int]bool{}
 	for _, m := range c.Apps() {
 		if !m.Available {
 			continue
 		}
-		count++
+		got = append(got, m.ID)
 		if err := ValidateRuntime(m); err != nil {
 			t.Errorf("%s: %v", m.ID, err)
 		}
@@ -36,8 +38,9 @@ func TestRuntimeManifests(t *testing.T) {
 		}
 		ports[m.Web.Host] = true
 	}
-	if count != 4 {
-		t.Fatalf("got %d runnable apps", count)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("runnable apps: got %v, want %v", got, want)
 	}
 }
 
