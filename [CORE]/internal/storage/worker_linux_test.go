@@ -296,3 +296,16 @@ type exitCode int
 
 func (e exitCode) Error() string { return "exit" }
 func (e exitCode) ExitCode() int { return int(e) }
+
+func TestDisconnectedPool(t *testing.T) {
+	p := Paths{Records: t.TempDir(), Pools: "/nowhere"}
+	for name, state := range map[string]string{"files": "ready", "half": "incomplete"} {
+		if err := atomicJSON(filepath.Join(p.Records, name+".json"), Pool{Name: name, Path: "/nowhere/" + name, State: state}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pools, err := readPools(p)
+	if err != nil || len(pools) != 2 || pools[0].State != "disconnected" || pools[1].State != "incomplete" {
+		t.Fatalf("%+v %v", pools, err)
+	}
+}

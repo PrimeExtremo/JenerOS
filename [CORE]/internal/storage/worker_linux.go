@@ -110,6 +110,9 @@ func readPools(p Paths) ([]Pool, error) {
 				return nil, err
 			}
 			pool.Total, pool.Free = stat.Blocks*uint64(stat.Bsize), stat.Bavail*uint64(stat.Bsize)
+		} else if pool.State == "ready" {
+			// The record is fine, but a disk is unplugged or did not start.
+			pool.State = "disconnected"
 		}
 		pools = append(pools, pool)
 	}

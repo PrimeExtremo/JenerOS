@@ -5,7 +5,7 @@ window.JenerRollback = {
     const dialog = document.createElement('dialog');
     dialog.className = 'rollback-dialog';
     dialog.setAttribute('aria-labelledby', 'rollbackTitle');
-    dialog.innerHTML = '<form method="dialog"><h2 id="rollbackTitle" class="panel-title">Start the other version?</h2><p class="lede">Your box will restart into the other installed JenerOS version. Files and settings stay on your box.</p><p class="note">This changes the next boot only. A previous version must already be installed.</p><div class="row"><button class="pill" value="cancel" autofocus>Keep this version</button><button class="pill pill-accent" value="start">Start previous version</button></div></form>';
+    dialog.innerHTML = '<form method="dialog"><h2 id="rollbackTitle" class="panel-title">Start the other version?</h2><p class="lede">Your box will restart into the other installed JenerOS version. Files and settings stay on your box.</p><p class="note">It stays until the next restart. After that your box opens this version again.</p><div class="row"><button class="pill" value="cancel" autofocus>Keep this version</button><button class="pill pill-accent" value="start">Start previous version</button></div></form>';
     document.body.append(dialog);
     const open = () => {
       if (needsLogin) { location.assign(JenerSession.loginURL()); return; }
