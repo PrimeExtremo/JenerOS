@@ -194,7 +194,8 @@ function renderNetwork(s) {
   if (name !== graphInterface) { graphSamples = []; graphInterface = name; }
   const rates = name ? DesktopMetrics.network(previousSystem, s, name) : null;
   const shift = !!rates && graphSamples.length >= 48;
-  if (rates) graphSamples.push(rates); else graphSamples = [];
+  // After a hidden tab the first reading only sets a new starting point.
+  if (rates) graphSamples.push(rates); else if (!previousSystem || s.uptimeSec - previousSystem.uptimeSec <= 30) graphSamples = [];
   graphSamples = graphSamples.slice(-48);
   const scale = Math.max(1024, ...graphSamples.flatMap(p => [p.down, p.up]));
   $('networkDown').setAttribute('d', DesktopMetrics.graph(graphSamples, 'down', scale));
@@ -648,8 +649,11 @@ renderPendingSystem(); setUpdate('Checking…');
 renderApps([]); route(); syncNotices(); pollSystem(); pollSSH(); renderUpdate(); restartNotices();
 // The load cascade plays once; later re-renders appear without it.
 setTimeout(() => document.body.classList.remove('is-arriving'), 700);
-(async () => {
-  try { renderApps(await getJSON('/api/store')); } catch { renderApps(SAMPLE_STORE); }
+(async function firstApps() {
+  try { renderApps(await getJSON('/api/store')); } catch (error) {
+    // Sample apps are for a page opened without a box. A real box is asked again.
+    if (previewFailure(error)) renderApps(SAMPLE_STORE); else setTimeout(firstApps, 5000);
+  }
 })();
 
 $('signOut').addEventListener('click', async () => {

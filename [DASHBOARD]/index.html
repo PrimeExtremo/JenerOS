@@ -1,24 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark light">
+  <meta name="color-scheme" content="dark">
+  <!-- The real dashboard. The Glass sample in glass/ has buttons that do nothing, so a box never opens it. -->
+  <meta http-equiv="refresh" content="0;url=classic.html#/home">
   <title>JenerOS</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="glass/glass.css">
-  <link rel="stylesheet" href="glass/stage.css">
-  <script src="session.js" defer></script>
-  <script src="glass/device-status.js" defer></script>
+  <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <aside class="preview-tools" aria-label="Dashboard preview">
-    <p><strong>Glass preview</strong><span>Widgets and app controls use sample data.</span><span id="device-status">Checking this box…</span></p>
-    <a href="classic.html#/home">Manage this box</a>
-  </aside>
-  <div id="stage"></div>
-  <script src="glass/dc-runtime.js"></script>
-  <script src="glass/components.js"></script>
-  <script src="glass/boot.js"></script>
-</body>
+<body><p><a href="classic.html#/home">Open your box</a></p></body>
 </html>

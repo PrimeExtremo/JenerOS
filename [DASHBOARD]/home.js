@@ -57,8 +57,10 @@
         p.append(b);
       });
       document.body.append(p);
+      // Keep the choice now; only the repaint waits for the brush.
       let ok = true;
-      setTimeout(() => { ok = save(); }, 720);
+      try { localStorage.setItem('jeneros.desktop', JSON.stringify(prefs.value)); } catch { ok = false; }
+      setTimeout(save, 720);
       setTimeout(() => { p.remove(); busy = false; }, 1500);
       return ok;
     };
@@ -68,7 +70,9 @@
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   const num = id => { const m = /(\d+)%/.exec($(id)?.textContent || ''); return m ? Number(m[1]) : null; };
   function refresh() {
-    const now = new Date(), h = now.getHours();
+    // The clock setting decides the time of day, so the greeting matches the clock.
+    const zone = prefs?.value.timezone;
+    const h = Number(new Intl.DateTimeFormat('en', { hour: 'numeric', hourCycle: 'h23', ...(zone && zone !== 'local' ? { timeZone: zone } : {}) }).format(new Date()));
     const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     const owner = $('ownerName')?.textContent.trim();
     const named = owner && owner !== 'Owner' ? owner : '';

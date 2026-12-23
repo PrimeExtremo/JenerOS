@@ -82,6 +82,15 @@
     assert(!document.querySelector('.store-table a'),'unsafe Open URL');
     snapshot.apps[0].state='error';snapshot.apps[0].message='The app needs attention.';await JenerStore.refresh();
     assert(document.querySelector('#homeTiles [data-app="photos"]').textContent.includes('Needs attention'),'failed installed app disappeared from dashboard');
+    assert(document.querySelector('.store-table [data-store-power="stop"]') && document.querySelector('.store-table [data-store-power="start"]'),'an app that needs attention can be stopped');
+    const before=snapshot.apps[0], sent=posts.length;
+    snapshot.apps[0]={id:'photos',state:'not-installed',dataKept:true,pool:'family'};await JenerStore.refresh();
+    assert(document.getElementById('storeKept')&&!document.querySelector('.store-table [data-store-remove]'),'kept files are listed apart from installed apps');
+    click('.store-kept [data-store-remove]');assert(document.getElementById('storeManageTitle').textContent.includes('Delete'),'says it deletes');
+    click('#storeManage [type="submit"]');assert(posts.length===sent,'deleting kept files needs the name typed');
+    document.getElementById('appConfirm').value='photos';click('#storeManage [type="submit"]');await until(()=>posts.length===sent+1);
+    const wiped=JSON.parse(posts[sent].options.body);assert(wiped.deleteData===true&&wiped.confirm==='photos','deletes only with confirmation');
+    snapshot.apps[0]=before;snapshot.progress={stage:''};await JenerStore.refresh();
     snapshot.apps[0].state='unknown';snapshot.available=false;await JenerStore.refresh();
     assert(document.querySelector('#homeTiles [data-app="photos"]').textContent.includes('Unavailable'),'stale app presented as stopped');
     assert(document.querySelector('[data-store-remove]').disabled,'unavailable worker allowed actions');

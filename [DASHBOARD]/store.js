@@ -336,13 +336,16 @@ ${shots.length ? `<section class="store-section" aria-labelledby="storeShots"><h
   <div class="store-shots" tabindex="0" role="group" aria-label="${esc(a.name)} screenshots, scroll sideways">${shots.map((_, i) => `<img src="/api/store/${encodeURIComponent(a.id)}/screenshots/${i}" alt="${esc(a.name)} screenshot ${i + 1} of ${shots.length}" loading="lazy">`).join('')}</div></section>` : ''}
 <section class="store-section store-panel store-text" aria-labelledby="storeAbout"><h4 id="storeAbout">About</h4>${String(a.description || a.tagline).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}
   ${a.web?.host ? `<p class="store-help">Opens on port ${esc(a.web.host)} on your home network.${a.available ? ' Make its account right after installing. Until you do, anyone on your home network could make it and take over the app.' : ''}</p>` : ''}</section>
-<section class="store-section store-panel store-text" aria-labelledby="storeWhatsNew"><h4 id="storeWhatsNew">What's new</h4><p class="store-help">Version ${esc(a.version || 'not listed')}</p><p>${esc(a.whatsNew || 'No notes for this version yet.')}</p></section>
+<section class="store-section store-panel store-text" aria-labelledby="storeWhatsNew"><h4 id="storeWhatsNew">What's new</h4><p class="store-help">${installed(a) ? 'In the store now: version' : 'Version'} ${esc(a.version || 'not listed')}${installed(a) ? '. Your installed copy may be older, because apps cannot update yet.' : ''}</p><p>${esc(a.whatsNew || 'No notes for this version yet.')}</p></section>
 <section class="store-section store-panel store-text" aria-labelledby="storeRequirements"><h4 id="storeRequirements">Requirements</h4>
   <dl class="store-chips">${chips.map(([k, v]) => `<div class="store-chip"><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
   }
 
   function myAppsPage() {
     const mine = apps.filter(installed);
+    // Files that stayed behind after an uninstall still take up space.
+    const left = apps.filter(a => a.runtime?.dataKept);
+    const kept = left.length ? `<section class="store-section store-panel store-text" aria-labelledby="storeKept"><h4 id="storeKept">Files kept from uninstalled apps</h4><p class="store-help">Install the app again to use them, or delete them for good.</p>${left.map(a => `<div class="store-kept"><button class="store-cell-app store-row" data-store-app="${esc(a.id)}">${appIcon(a)}${esc(a.name)}</button><button class="pill" data-store-remove="${esc(a.id)}"${pending() || offline || !snapshot?.available ? ' disabled' : ''}>Delete files<span class="sr-only"> of ${esc(a.name)}</span></button>${refused[a.id] ? `<p class="store-help">${esc(refused[a.id])}</p>` : ''}</div>`).join('')}</section>` : '';
     const dash = '<span class="store-help"><span aria-hidden="true">–</span><span class="sr-only">Not measured</span></span>';
     const awake = s => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
     const rows = mine.map(a => `<tr><th scope="row"><button class="store-cell-app store-row" data-store-app="${esc(a.id)}">${appIcon(a)}${esc(a.name)}</button></th>
@@ -352,7 +355,7 @@ ${shots.length ? `<section class="store-section" aria-labelledby="storeShots"><h
     return `<p class="section-caption">Apps on this box. CPU shows usage across all cores. Uninstall keeps your files unless you choose to delete them.</p>
 <div class="store-table-wrap store-panel"><table class="store-table"><caption class="sr-only">Installed apps</caption>
 <thead><tr><th scope="col">App</th><th scope="col">Status</th><th scope="col">Port</th><th scope="col">Uptime</th><th scope="col">Memory</th><th scope="col">CPU</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-<tbody>${rows || `<tr class="store-table-empty"><td colspan="7"><strong>No apps yet</strong><p class="muted">Apps you install show up here with their status and port.</p><button class="pill" data-store-nav="discover">Find an app</button></td></tr>`}</tbody></table></div>`;
+<tbody>${rows || `<tr class="store-table-empty"><td colspan="7"><strong>No apps yet</strong><p class="muted">Apps you install show up here with their status and port.</p><button class="pill" data-store-nav="discover">Find an app</button></td></tr>`}</tbody></table></div>${kept}`;
   }
 
   function actions(a) {
@@ -404,6 +407,15 @@ ${(a.status === 'error' ? ['stop', 'start'] : [a.status === 'running' ? 'stop' :
     manage.innerHTML = `<form novalidate><h2 id="storeManageTitle">${action === 'install' ? 'Install' : 'Uninstall'} ${esc(a.name)}</h2>
 ${action === 'install' ? '<p>Choose where this app keeps its files.</p><label for="appPool">Storage</label><select id="appPool" name="pool"><option value="">Checking storage...</option></select>' : `<p>Your files stay on this box so you can install this app again.</p><label class="store-delete-choice"><input type="checkbox" name="deleteData"> Delete this app's files too</label><label for="appConfirm">To delete files, type ${esc(id)}</label><input id="appConfirm" name="confirm" autocomplete="off" disabled>`}
 <p role="status" data-manage-status></p><div class="row"><button type="button" class="pill" data-manage-cancel>Cancel</button><button type="submit" class="pill pill-accent"${action === 'install' ? ' disabled' : ''}>${action === 'install' ? 'Install' : 'Uninstall'}</button></div></form>`;
+    if (action === 'uninstall' && a.runtime?.dataKept) {
+      // Nothing is left to uninstall: this only deletes the files.
+      manage.querySelector('h2').textContent = `Delete ${a.name}'s files`;
+      manage.querySelector('form > p').textContent = 'The app is already uninstalled. You cannot get its files back.';
+      manage.querySelector('.store-delete-choice').hidden = true;
+      manage.querySelector('[name="deleteData"]').checked = true;
+      manage.querySelector('#appConfirm').disabled = false;
+      manage.querySelector('[type="submit"]').textContent = 'Delete files';
+    }
     window.JenerSheets?.addGrabber(manage);
     manage.querySelector('[data-manage-cancel]').onclick = () => JenerUI.close(manage);
     const form = manage.querySelector('form');

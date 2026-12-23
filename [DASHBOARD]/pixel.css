@@ -70,6 +70,8 @@ canvas[data-model] { display: block; pointer-events: none; aspect-ratio: 1; }
 
 /* The splash is the same night sky. */
 .lg-splash { background: radial-gradient(circle at 50% 46%, #2a1f19 0, #15110e 70%); }
+/* These are nearly solid now, so blurring behind them would only cost power. */
+.store-window :is(.store-tile, .store-panel, .store-list) { backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* Fingers need room: the edit buttons on widgets grow on touch screens. */
 @media (pointer: coarse), (max-width: 680px) {
   .lg-controls .lg-remove, .lg-controls span button { width: 44px; height: 44px; border-radius: 22px; }

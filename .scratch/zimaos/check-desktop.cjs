@@ -18,6 +18,8 @@ for (const file of ['index.html', 'app.js', 'desktop.css', 'desktop-preferences.
   assert.ok(!data.includes('\r') && !data.startsWith('\uFEFF'), `${file}: use LF without BOM`);
   assert.ok(!/Zima|PeerDrop|ZVM|Network ID|Arvey/.test(data), `${file}: reference branding leaked`);
 }
+assert.match(fs.readFileSync('[DASHBOARD]/index.html', 'utf8'), /url=classic\.html#\/home/); assert.doesNotMatch(fs.readFileSync('[DASHBOARD]/index.html', 'utf8'), /<script/, 'the sample page never opens on a box');
+for (const page of ['screen', 'privacy']) assert.match(fs.readFileSync(`[DASHBOARD]/${page}.html`, 'utf8'), /data-theme="dark"[^]*desktop-preferences\.js[^]*style\.css/);
 const metricsContext = vm.createContext({ window: {} });
 vm.runInContext(fs.readFileSync('[DASHBOARD]/desktop-metrics.js', 'utf8'), metricsContext);
 const metrics = metricsContext.window.DesktopMetrics;
