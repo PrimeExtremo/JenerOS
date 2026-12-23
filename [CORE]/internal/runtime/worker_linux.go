@@ -179,7 +179,10 @@ func pinImages(p Paths, rec *record) error {
 	if err != nil {
 		return err
 	}
-	m, _ := c.Get(rec.Manifest.ID)
+	m, ok := c.Get(rec.Manifest.ID)
+	if !ok || !m.Available {
+		return ErrNotImplemented // Withdrawn since it was uninstalled.
+	}
 	for i, saved := range rec.Manifest.Services {
 		for _, s := range m.Services {
 			if s.Name == saved.Name && strings.HasPrefix(s.Image, saved.Image+"@sha256:") {
