@@ -1203,3 +1203,10 @@ Codex synced classic.html, store.js, store.css, home.css and glass-os.css to the
 - One damaged app record no longer hides the other apps, and an app withdrawn from the store can't be reinstalled from saved settings.
 - Kept on purpose: sign-in limits count single addresses, also for IPv6, because all devices in a home share one IPv6 range. Apps may use each other's published ports.
 - Known gap: if creating storage fails after a disk was formatted, the dashboard can't clear that disk or name yet.
+
+## 2026-12-23 | Files backend
+
+- Added the Files helper, folder setup and tests in `[CORE]/internal/files` and `internal/filedirs`. The core now needs Go 1.24 for `os.Root`. No new dependencies.
+- Updated `cmd/jenerd/main.go`, `internal/api/files*.go` and the storage worker and tests. The dashboard server checks the owner session and forwards requests over a private socket. Only the helper handles file contents.
+- Added the Files units, account and folder rules under `[OS]/mkosi.extra/usr/lib`. Updated the daemon unit, storage permissions, image setup and `.scratch/security/check-security.cjs`.
+- Source and shell syntax checks passed. Run Go tests on Linux, including slow transfers over both HTTP versions. Check folder ownership, a new pool and trash cleanup across a mount on a disposable VM.

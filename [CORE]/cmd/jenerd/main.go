@@ -16,6 +16,7 @@ import (
 	"github.com/PrimeExtremo/JenerOS/core/internal/api"
 	"github.com/PrimeExtremo/JenerOS/core/internal/auth"
 	"github.com/PrimeExtremo/JenerOS/core/internal/catalog"
+	"github.com/PrimeExtremo/JenerOS/core/internal/files"
 	"github.com/PrimeExtremo/JenerOS/core/internal/runtime"
 	"github.com/PrimeExtremo/JenerOS/core/internal/setup"
 	"github.com/PrimeExtremo/JenerOS/core/internal/storage"
@@ -27,6 +28,16 @@ func main() {
 	if len(os.Args) == 2 {
 		var run func(runtime.Paths) error
 		switch os.Args[1] {
+		case "files-prepare":
+			if err := files.Prepare(); err != nil {
+				log.Fatal(err)
+			}
+			return
+		case "files-serve":
+			if err := files.ServeHelper(); err != nil {
+				log.Fatal(err)
+			}
+			return
 		case "apps-prepare":
 			run = runtime.Prepare
 		case "apps-apply":
@@ -113,6 +124,7 @@ func main() {
 	mux := http.NewServeMux()
 	sessions := auth.New()
 	api.RegisterAuth(mux, sessions)
+	api.RegisterFiles(mux, "/run/jeneros-files.sock")
 	srv.Register(mux)
 	api.RegisterSSH(mux, access.DefaultPaths)
 	api.RegisterStorage(mux, storage.DefaultPaths)

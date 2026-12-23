@@ -29,6 +29,8 @@ Company socials planned as **@jener_inc**. Jener's personal accounts are NOT cha
 
 ## 3. Current state (latest continuation: 2026-10-31)
 
+December 23, 2026. The Files backend and private socket are in place. Building the core now needs Go 1.24. Linux tests are pending.
+
 December 22, 2026. Boot restore and Start now check older app safety settings. See AI-UPDATES for storage limits and pending checks.
 
 **VM-CHECKS 5–8 (Claude, 2026-11-13):** the VMware test box runs 0.4.4, updated from 0.4.3 over A/B through the API. Stop/start/reboot, uninstall and reinstall keeping files, rollback, a Btrfs data pool, a missing data disk and the failure cases pass. One bug was fixed in source only: app restore could skip every app at boot (`status_linux.go`). Results are in `[DOCS]/AI-UPDATES.md`.
@@ -137,6 +139,8 @@ Storage polish (Codex, 2026-10-08): unavailable disks and layouts are faded with
 8. After every change, append a short entry to `[DOCS]/AI-UPDATES.md` so the other AI knows.
 
 ## 6. Next steps (in order)
+
+Run the Files tests on Linux. Check socket activation, folder permissions and adding a mounted pool while Files is open.
 
 Test the December 22 migration on a disposable Incus 7.0 box before release. Verify shared files, stopped apps and rollback.
 

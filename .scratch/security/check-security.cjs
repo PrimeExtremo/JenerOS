@@ -57,7 +57,7 @@ assert.match(daemon, /-addr :80 -tls-addr :443/);
 assert.match(daemon, /StateDirectory=jeneros-tls\nStateDirectoryMode=0700/);
 assert.match(daemon, /DynamicUser=yes/);
 assert.match(daemon, /^CapabilityBoundingSet=CAP_NET_BIND_SERVICE$/m);
-for (const name of ['jenerd', 'jeneros-auth', 'jeneros-apps', 'jeneros-apps-init', 'jeneros-apps-restore', 'jeneros-apps-status', 'jeneros-update', 'jeneros-update-check', 'jeneros-rollback', 'jeneros-power', 'jeneros-ssh', 'jeneros-storage-create', 'jeneros-setup-apply', 'jeneros-health', 'jeneros-firewall', 'jeneros-kiosk-fallback']) {
+for (const name of ['jenerd', 'jeneros-auth', 'jeneros-files', 'jeneros-apps', 'jeneros-apps-init', 'jeneros-apps-restore', 'jeneros-apps-status', 'jeneros-update', 'jeneros-update-check', 'jeneros-rollback', 'jeneros-power', 'jeneros-ssh', 'jeneros-storage-create', 'jeneros-setup-apply', 'jeneros-health', 'jeneros-firewall', 'jeneros-kiosk-fallback']) {
   const drop = units + name + '.service.d/hardening.conf';
   const body = read(units + name + '.service') + (fs.existsSync(drop) ? read(drop) : '');
   for (const text of ['NoNewPrivileges=yes', 'RestrictNamespaces=yes', 'MemoryDenyWriteExecute=yes', 'SystemCallFilter=@system-service', 'CapabilityBoundingSet=']) assert.ok(body.includes(text), name + ': ' + text);

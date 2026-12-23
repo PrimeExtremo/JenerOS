@@ -27,8 +27,13 @@ func TestWorker(t *testing.T) {
 			}
 			var commands []string
 			var uuid string
+			var prepared string
 			discoveries := 0
 			ops := workerOps{
+				prepare: func(path string) error {
+					prepared = path
+					return nil
+				},
 				discover: func(context.Context, Paths) ([]Disk, error) {
 					discoveries++
 					disks := testDisks()
@@ -78,6 +83,9 @@ func TestWorker(t *testing.T) {
 					t.Fatalf("unexpected status: %+v", info.Status)
 				}
 				joined := strings.Join(commands, "\n")
+				if prepared != filepath.Join(p.Pools, job.Name) || !strings.Contains(joined, "systemctl try-restart jeneros-files.service") {
+					t.Fatal("Files did not get the new pool")
+				}
 				if !strings.Contains(joined, "mkfs.btrfs -d raid1 -m raid1 -L family-files -U "+uuid+" /dev/sdb /dev/sdc") {
 					t.Fatal(joined)
 				}

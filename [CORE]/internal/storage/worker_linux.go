@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/PrimeExtremo/JenerOS/core/internal/filedirs"
 )
 
 func atomicJSON(path string, value any) error {
@@ -73,6 +75,7 @@ func readPools(p Paths) ([]Pool, error) {
 		if !namePattern.MatchString(pool.Name) || pool.Path != filepath.Join(p.Pools, pool.Name) {
 			return nil, errors.New("Invalid storage record")
 		}
+		pool.Mounted = false
 		for _, line := range strings.Split(string(mounts), "\n") {
 			fields := strings.Fields(line)
 			if len(fields) > 5 && fields[4] == pool.Path && strings.Contains(line, " - btrfs ") {
@@ -102,13 +105,14 @@ type workerOps struct {
 	run      func(context.Context, string, ...string) ([]byte, error)
 	discover func(context.Context, Paths) ([]Disk, error)
 	blank    func(context.Context, string) error
+	prepare  func(string) error
 }
 
 func Apply(p Paths) error {
 	if os.Geteuid() != 0 {
 		return errors.New("Storage worker requires root.")
 	}
-	return apply(p, workerOps{Run, Discover, blankDevice})
+	return apply(p, workerOps{Run, Discover, blankDevice, filedirs.Prepare})
 }
 
 func apply(p Paths, ops workerOps) (err error) {
@@ -328,11 +332,18 @@ func apply(p Paths, ops workerOps) (err error) {
 			return err
 		}
 	}
+	// Publish only once the private folders have their final permissions.
+	if err := ops.prepare(pool.Path); err != nil {
+		return err
+	}
 	pool.State = "ready"
 	if err := atomicJSON(recordPath, pool); err != nil {
 		return err
 	}
 	status.State, status.Message, status.Percent = "done", "Your storage is ready.", 100
+	if _, err := ops.run(ctx, "systemctl", "try-restart", "jeneros-files.service"); err != nil {
+		status.Message = "Your storage is ready. Restart the box to see it in Files."
+	}
 	return atomicJSON(p.Status, status)
 }
 
@@ -357,7 +368,7 @@ func mountUnit(ctx context.Context, path string, ops workerOps) (string, error) 
 	return name, nil
 }
 
-var poolDirs = []string{"Photos", "Files", "Media", "Backups", ".jeneros"}
+var poolDirs = []string{"Photos", "Files", "Media", "Backups", ".jeneros", ".trash"}
 
 // onlyEmptyFolders accepts a missing folder, or one holding at most the empty
 // folders that creation itself makes.
