@@ -88,7 +88,7 @@ Risks to settle on a real board first, with the serial cable connected:
 
 ## Damaged cards
 
-Up to image 0.4.8-green4 the start files had no repair tool, so a file system damaged by a power cut was never repaired. Now `e2fsck` runs before the card's root is mounted, and it answers its own questions with yes because nobody can. A kernel crash or a failed start restarts the box after 10 seconds. Tried in QEMU with rebuilt start files on a card with deliberate damage: the old ones skipped the check, the new ones repaired it. No full image has been built with this change yet.
+Up to image 0.4.8-green4 the start files had no repair tool, so a file system damaged by a power cut was never repaired. Now `e2fsck` runs before the card's root is mounted, and it answers its own questions with yes because nobody can. A kernel crash or a failed start restarts the box after 10 seconds. Tried in QEMU with rebuilt start files on a card with deliberate damage: the old ones skipped the check, the new ones repaired it. The plain Debian image had the same gap and passed the same test. No full image has been built with this change yet.
 
 ## Plain Debian 13 on Green
 
@@ -102,4 +102,17 @@ Write `[OS]/green-debian/out/debian-green_13.raw` to a spare microSD. **Writing 
 
 ## Reuse and licensing
 
-This repository holds no image, U-Boot or device tree file. Build U-Boot from [NabuCasa/buildroot-installer](https://github.com/NabuCasa/buildroot-installer) and the board tree from the [Home Assistant OS](https://github.com/home-assistant/operating-system) Green patches. Whether a finished image may be shared is still an open question: U-Boot also contains Rockchip's own binary files. The kernel and U-Boot include GPL code. Check the exact DT source licence and the terms of any bundled Rockchip firmware. Keep notices and corresponding GPL sources for distribution. No UmbrelOS source or boot script is included.
+This repository holds no image, U-Boot or device tree file. Build U-Boot from [NabuCasa/buildroot-installer](https://github.com/NabuCasa/buildroot-installer) and the board tree from the [Home Assistant OS](https://github.com/home-assistant/operating-system) Green patches. No UmbrelOS source or boot script is included.
+
+| Part | Source | Licence |
+| --- | --- | --- |
+| JenerOS | this repository | GPL-3.0, see [LICENSE](../LICENSE) |
+| Linux kernel | Debian 13 `linux-image-arm64` | GPL-2.0 |
+| Debian packages | [Debian 13](https://sources.debian.org) | each package's file in `/usr/share/doc` |
+| Incus | [Zabbly](https://github.com/zabbly/incus) 7.0 packages | Apache-2.0, bundled parts have their own |
+| U-Boot | Nabu Casa's build, linked above | GPL-2.0 or later |
+| Board tree | Home Assistant OS patches, linked above | not checked yet |
+| Rockchip memory and firmware files inside U-Boot | Rockchip | not checked yet |
+| Apps from the store | downloaded by the owner from each project | each app's own |
+
+**Do not share a finished image until the two unchecked rows are settled.** Whoever shares one must also offer the matching GPL source code and keep the licence notices.
