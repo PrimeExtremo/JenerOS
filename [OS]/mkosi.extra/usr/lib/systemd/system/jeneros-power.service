@@ -1,0 +1,8 @@
+[Unit]
+Description=Restart or shut down this box
+After=jenerd.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=60
+ExecStart=/usr/lib/jeneros/power

@@ -91,6 +91,7 @@ const context = vm.createContext({ window: { addEventListener() {} }, document: 
 }, DesktopPreferences: persisted.prefs, DesktopMetrics: metrics, location: { hash: '#/home' },
   setTimeout() {}, clearTimeout() {}, setInterval() {}, AbortSignal,
   JenerRollback: { bind() { return { pending: false, render() {}, offline() {} }; } },
+  JenerPower: { bind() { return { pending: false, render() {}, offline() {} }; } },
   fetch: async (url, options) => { requests.push({ url, options }); return { ok: true, json: async () => ({}) }; },
 });
 context.JenerUI = { open: d => d.showModal(), close: d => d.open && d.close() };

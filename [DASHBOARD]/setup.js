@@ -321,8 +321,8 @@
         $('codeField').hidden = false;
         $('setupCode').required = true;
         code = $('setupCode').value;
-        $('codeField').querySelector('label').textContent = 'Enter the code in JENEROS-SETUP.txt on the microSD card';
-        $('codeField').querySelector('.field-help').textContent = 'If you left it blank, power off Green before reading the card on your PC. Put it back and start Green again.';
+        $('codeField').querySelector('label').textContent = 'Type the six-digit code from your microSD card here';
+        $('codeField').querySelector('.field-help').textContent = 'Type it on this page. You never type anything on the Green itself. The code is in JENEROS-SETUP.txt on the card. If you left it blank, turn Green off, read the file on your PC, put the card back and start Green again.';
         const notes = document.querySelectorAll('.certificate-help .note');
         notes[0].textContent = 'Green makes its own HTTPS certificate. Set up on a trusted network. Stop if you cannot confirm this is your Green.';
         notes[1].hidden = true;

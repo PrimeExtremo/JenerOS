@@ -20,6 +20,7 @@ import (
 type Server struct {
 	Fingerprint func() string
 	SetupCode   func() (string, error)
+	StorageBusy func() bool
 	cat         *catalog.Catalog
 	rt          runtime.Runtime
 	updates     update.Paths
@@ -43,6 +44,8 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/update", sameSite(s.updateStart))
 	mux.HandleFunc("POST /api/update/check", sameSite(s.updateCheck))
 	mux.HandleFunc("POST /api/update/rollback", sameSite(s.rollbackStart))
+	mux.HandleFunc("POST /api/power/restart", sameSite(s.power("restart")))
+	mux.HandleFunc("POST /api/power/shutdown", sameSite(s.power("shutdown")))
 }
 
 // sameSite rejects state-changing requests that lack the X-JenerOS header.

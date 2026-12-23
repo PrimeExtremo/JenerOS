@@ -21,6 +21,7 @@ type Paths struct {
 	Request   string // /run/jeneros/update.request (watched by jeneros-update.path)
 	Check     string // /run/jeneros/check.request (watched by jeneros-update-check.path)
 	Rollback  string // /run/jeneros/rollback.request (root selects the other UKI)
+	Power     string // /run/jeneros/power.request (watched by jeneros-power.path)
 }
 
 var DefaultPaths = Paths{
@@ -29,6 +30,7 @@ var DefaultPaths = Paths{
 	Request:   "/run/jeneros/update.request",
 	Check:     "/run/jeneros/check.request",
 	Rollback:  "/run/jeneros/rollback.request",
+	Power:     "/run/jeneros/power.request",
 }
 
 // Set at link time by build.sh.
@@ -39,6 +41,7 @@ func IsGreen() bool { return board == "green" }
 var ErrDisabled = errors.New("Updates and rollback are off on Home Assistant Green. Safe switching between versions is still untested.")
 
 type Info struct {
+	Board             string          `json:"board"`
 	Disabled          string          `json:"disabled,omitempty"`
 	Current           string          `json:"current"`
 	Available         json.RawMessage `json:"available,omitempty"`
@@ -53,7 +56,7 @@ func Read(p Paths) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	info := Info{Current: cur}
+	info := Info{Board: board, Current: cur}
 	if board == "green" {
 		info.Disabled = ErrDisabled.Error()
 		return info, nil

@@ -33,7 +33,7 @@ func RequestRollback(p Paths) error {
 }
 
 func actionAvailable(p Paths) error {
-	for _, file := range []string{p.Request, p.Rollback} {
+	for _, file := range []string{p.Request, p.Rollback, p.Power} {
 		if file == "" {
 			continue
 		}

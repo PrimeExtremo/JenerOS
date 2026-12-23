@@ -11,7 +11,7 @@ chmod 0755 /usr/lib/jeneros/hello /usr/lib/jeneros/hello-profile.sh
 chmod 0755 /usr/lib/jeneros/setup-apply /usr/lib/jeneros/kiosk
 chmod 0755 /usr/lib/jeneros/kiosk-fallback
 chmod 0755 /usr/lib/jeneros/rollback
-chmod 0755 /usr/lib/jeneros/ssh-access
+chmod 0755 /usr/lib/jeneros/ssh-access /usr/lib/jeneros/power
 chmod 0755 /usr/lib/jeneros/storage-create
 # Apply the test-only root-key exception after all image overlays are combined.
 if [ -f /usr/share/jeneros/dev/authorized_keys ]; then
@@ -61,6 +61,7 @@ want ssh.service multi-user.target.wants
 [ -f /usr/lib/jeneros/finish ] || want jeneros-update.path multi-user.target.wants
 [ -f /usr/lib/jeneros/finish ] || want jeneros-rollback.path multi-user.target.wants
 want jeneros-ssh.path multi-user.target.wants
+want jeneros-power.path multi-user.target.wants
 want jeneros-storage-create.path multi-user.target.wants
 want opt-incus.mount local-fs.target.wants
 want incus.service multi-user.target.wants
