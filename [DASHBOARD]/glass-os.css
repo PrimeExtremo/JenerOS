@@ -1,0 +1,142 @@
+/* JenerOS glass layer: big soft windows, see-through materials, per-app glow.
+   Loaded last on the box dashboard. Original JenerOS styling; no third-party code. */
+:root {
+  --g-fill: rgb(20 14 10 / 42%);
+  --g-blur: blur(22px) saturate(1.25) brightness(.88);
+  --g-rim: rgb(255 255 255 / 10%);
+  --g-light: inset 0 1px 0 rgb(255 255 255 / 20%), inset 0 .5px 0 rgb(255 255 255 / 10%), inset 1px 0 0 rgb(255 255 255 / 6%), inset -1px 0 0 rgb(255 255 255 / 6%);
+  --g-drop: 0 14px 34px rgb(0 0 0 / 45%);
+  --g-solid: #18120e;
+  --g-spring: cubic-bezier(.23, 1, .32, 1);
+}
+:root[data-theme="light"] {
+  --g-fill: rgb(255 249 238 / 56%);
+  --g-rim: rgb(119 81 52 / 18%);
+  --g-blur: blur(22px) saturate(1.15);
+  --g-drop: 0 14px 34px rgb(74 47 29 / 16%);
+  --g-solid: #f6f1e7;
+}
+:root[data-theme="light"] .store-window,
+:root[data-theme="light"] .store-sheet,
+:root[data-theme="light"] #storeManage { background: rgb(246 241 231 / 90%); }
+html { scroll-behavior: smooth; }
+.desktop .w-link, .desktop .widget .network-link { min-height: 28px; }
+/* Pages and windows keep a slim scrollbar; only sideways shelves hide theirs. */
+html, .desktop .settings-scroll, .desktop .desktop-dialog { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent; }
+.store-shelf, .store-pills, .store-banner-track, .store-shots, .settings-sidebar nav { scrollbar-width: none; }
+::selection { background: var(--accent-solid); color: #fff; }
+
+/* The brand face ships in bold only, so it is for titles, names and numbers.
+   Everything you read uses the regular interface face. */
+.desktop { font-family: var(--ui); }
+.desktop :is(h1, h2, h3, h4, time, .tile-name, .w-big, .w-mid, .lg-word) { font-family: var(--display); }
+.desktop :is(p, dd, small, .muted, .store-help, .setting-help, .section-caption) { font-weight: 400; }
+.desktop :is(button, select, .tag, .pill, .text-button) { font-family: inherit; }
+.desktop :is(p, .setting-help, .store-help, .muted) { text-wrap: pretty; }
+
+/* Windows open as large rounded sheets that zoom up from the dock area. */
+.settings-window, .desktop-dialog {
+  border: 1px solid var(--g-rim); border-radius: 36px;
+  background: rgb(14 10 8 / 78%);
+  backdrop-filter: blur(40px) saturate(1.3); -webkit-backdrop-filter: blur(40px) saturate(1.3);
+  box-shadow: inset 2px 2px 2px rgb(255 255 255 / 5%), 0 10px 64px rgb(0 0 0 / 75%);
+  overscroll-behavior: contain;
+}
+.settings-window[open], .desktop-dialog[open] { animation: g-sheet-in .45s var(--g-spring) both; }
+.settings-window::backdrop, .desktop-dialog::backdrop { background: rgb(0 0 0 / 25%); backdrop-filter: blur(6px); animation: g-fade .3s ease both; }
+@keyframes g-sheet-in { from { opacity: 0; transform: translateY(40px) scale(.94); } }
+@keyframes g-fade { from { opacity: 0; } }
+
+/* Cards and widgets share one see-through material. */
+.store-tile, .store-panel, .store-list, .store-app-head, .store-chip, .home-status, .widget, .lg-card {
+  border: 1px solid var(--g-rim); border-radius: 24px;
+  background: var(--g-fill);
+  backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur);
+  box-shadow: var(--g-light), var(--g-drop);
+}
+.store-tile { transition: translate .4s var(--g-spring), background-color .3s ease, box-shadow .3s ease; }
+.store-tile:hover { translate: 0 -3px; background: color-mix(in srgb, var(--g-fill), var(--ink) 8%); }
+.store-chip { border-radius: 16px; box-shadow: var(--g-light); }
+.store-app-icon.icon { border: 1px solid rgb(255 255 255 / 24%); }
+
+/* Every app icon glows in its own colour: a blurred copy of the icon sits behind it. */
+.desktop-tile .icon, .store-tile .icon, .store-row .icon, .store-app-icon.icon, .store-hero-icon.icon { position: relative; isolation: isolate; }
+.desktop-tile .icon::before, .store-tile .icon::before, .store-row .icon::before, .store-app-icon.icon::before, .store-hero-icon.icon::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: inherit; filter: blur(18px); opacity: .45; transform: scale(1.25) translateY(6px);
+  transition: opacity .5s ease, transform .5s var(--g-spring); pointer-events: none;
+}
+.desktop-tile:hover .icon::before, .store-tile:hover .icon::before, .store-row:hover .icon::before { opacity: .7; transform: scale(1.4) translateY(8px); }
+.desktop-tile .icon, .store-tile .icon { border: 1px solid rgb(255 255 255 / 12%); }
+.desktop-tile:hover .icon { scale: 1.06; transition: scale .35s var(--g-spring); }
+
+/* Rounded, friendly controls. */
+.pill, .icon-button, .text-button, .store-search, .store-install-button { border-radius: 999px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .store-pill, .store-tile, .store-row .icon::before, .store-tile .icon::before { transition: none; }
+  .store-pill:hover { translate: none; }
+  .settings-window[open], .desktop-dialog[open], .settings-window::backdrop, .desktop-dialog::backdrop { animation: none; }
+}
+/* Chromium can apply an SVG filter to the backdrop. Keep the shared blur as fallback. */
+@supports (backdrop-filter: url("#jener-status-refraction")) and (-webkit-app-region: drag) {
+  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+    #homeStatus { backdrop-filter: url("#jener-status-refraction") blur(8px) saturate(1.2); }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .settings-window, .desktop-dialog, .store-tile, .store-panel, .store-list, .store-app-head, .store-chip, .home-status, .widget, .lg-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--g-solid); }
+  .store-tile:hover, :root[data-theme="light"] :is(.store-window, .store-sheet, #storeManage) { background: var(--g-solid); }
+  .desktop-tile .icon::before, .store-tile .icon::before, .store-row .icon::before, .store-app-icon.icon::before, .store-hero-icon.icon::before { display: none; }
+}
+
+/* The App Store opens as one big sheet, like a page you step into. */
+.desktop .store-window { width: min(1120px, calc(100% - 40px)); height: calc(100dvh - 40px); }
+
+.desktop .store-window[open] { grid-template-columns: clamp(144px, 19vw, 156px) minmax(0, 1fr); }
+.desktop .store-sidebar { padding-inline: 9px; background: var(--lg-fill); }
+@media (min-width: 901px) {
+  .desktop .store-window[open] { grid-template-columns: clamp(180px, 19vw, 210px) minmax(0, 1fr); }
+}
+
+@media (max-width: 680px), (max-height: 500px) and (max-width: 960px) {
+  .desktop .settings-window, .desktop .desktop-dialog { width: 100%; border-radius: 24px 24px 0 0; }
+  .desktop .settings-sidebar { flex-direction: row; border-radius: 22px; padding: 4px; }
+  .desktop .pill, .desktop .store-install-button, .desktop .store-app-actions .text-button { justify-content: center; text-align: center; }
+  .desktop .w-link, .desktop .widget .network-link, .desktop #addApp { min-width: 44px; min-height: 44px; }
+  .desktop .store-table td[data-label="Actions"] { display: flex; flex-wrap: wrap; gap: 8px; }
+  .desktop .store-table td[data-label="Actions"] > .pill { flex: 1 1 0; width: auto; min-height: 44px; padding-inline: 6px; }
+  .desktop .settings-sidebar nav button, .desktop .settings-sidebar .power-button, .desktop .window-header .icon-button { min-width: 44px; min-height: 44px; }
+  .desktop .store-window[open] { grid-template-columns: minmax(0, 1fr); }
+  .desktop .store-sidebar { min-width: 0; flex-direction: row; border-radius: 999px; padding: 4px; }
+  .desktop .store-sidebar .power-button { width: 44px; margin: 0; }
+  .desktop .store-sidebar nav { min-width: 0; overflow-x: auto; padding-right: 24px; --store-edge: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+  .desktop .store-sidebar nav button { gap: 5px; padding-inline: 8px; }
+  .desktop .store-sidebar nav svg { display: none; }
+  .desktop .store-window .settings-body { min-width: 0; }
+  .desktop .store-window .settings-scroll { padding-inline: 4px; }
+  .desktop .store-window .window-header { padding-inline: 4px; }
+  .desktop .store-window { width: 100%; height: min(85dvh, var(--visible-height, 85dvh)); max-height: none; border-radius: 24px 24px 0 0; }
+}
+
+/* Small text stays readable, and white text on the coloured banners has a dark
+   ground behind it (at least 4.5:1). */
+.desktop .tile-status, .desktop .storage-bay small, .desktop .network-link, .desktop .network-link span, .desktop .device-address, .desktop .device-address span, .desktop .text-button { font-size: .8125rem !important; }
+.desktop .tile-status { opacity: .85; }
+.desktop .store-slide::after { background: linear-gradient(90deg, rgb(20 10 4 / 72%), rgb(20 10 4 / 52%) 45%, rgb(20 10 4 / 5%) 85%); }
+.desktop .store-slide-text > p { opacity: 1; }
+.desktop .store-slide .store-slide-by { font-size: .8125rem; }
+.desktop .store-panel > p + .store-help { margin-top: 14px; }
+.desktop .window-header [data-store-back] { margin-right: 10px; }
+.desktop .store-table td[data-label="Actions"] > * { margin-block: 2px; }
+.setup-page details { margin-top: 14px; }
+.desktop .storage-create .pill { margin-top: 12px; }
+
+/* The network link matches the links on the other cards. */
+.desktop .widget .network-link { gap: 4px; font-weight: 600; }
+/* Phones: shade the banner from the text side down, without a hard vertical band. */
+@media (max-width: 680px) {
+  .desktop .store-slide::after { background: linear-gradient(160deg, rgb(20 10 4 / 66%), rgb(20 10 4 / 54%) 55%, rgb(20 10 4 / 22%)); }
+}

@@ -29,15 +29,12 @@
   function overview() {
     if (!info) return;
     const disks = info.disks || [], pools = info.pools || [];
-    const slots = Math.max(4, Math.ceil((disks.length + 1) / 2) * 2);
-    $('storageOverview').innerHTML = `<article class="settings-card storage-bays-card"><div><h4>Bays</h4><p class="muted">${disks.length} disk${disks.length === 1 ? '' : 's'} detected</p></div><ul class="storage-bays" aria-label="Detected disks and empty slots">${Array.from({ length: slots }, (_, i) => {
-      const d = disks[i];
-      return `<li class="storage-bay ${d ? 'occupied' : ''}">${d ? diskArt() : '<span class="empty-bay" aria-hidden="true"></span>'}<strong>${d ? esc(d.path.replace('/dev/', '')) : 'Empty'}</strong><small>${d ? d.system ? 'System' : size(d.size) : 'Slot'}</small></li>`;
-    }).join('')}</ul><p class="sr-only">Connected disks are shown, not their physical position. Empty slots illustrate room to grow.</p></article>
+    $('storageOverview').innerHTML = `<article class="settings-card storage-bays-card"><div><h4>Disks</h4><p class="muted">${disks.length} connected</p></div>${disks.length ? `<ul class="storage-bays" aria-label="Connected disks">${disks.map(d =>
+      `<li class="storage-bay occupied">${diskArt()}<strong>${esc(d.path.replace('/dev/', ''))}</strong><small>${d.system ? 'System' : size(d.size)}</small></li>`).join('')}</ul>` : '<p class="muted">No disks found.</p>'}</article>
     ${pools.length ? pools.map(p => {
       const used = Math.max(0, p.total - p.free), percent = p.total ? Math.min(100, used / p.total * 100) : 0;
-      return `<article class="settings-card storage-pool"><div class="setting-row"><h4>${esc(p.name)}</h4><span>${p.mounted ? size(p.free) + ' free' : 'Needs attention'}</span></div><span class="meter meter-wide" role="meter" aria-label="${esc(p.name)} space used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><i style="width:${percent}%"></i></span><p class="setting-help">${p.mounted ? `${size(used)} used of ${size(p.total)}` : 'This storage is not connected. Its files have not been changed.'}</p></article>`;
-    }).join('') : '<article class="settings-card storage-pool"><div class="setting-row"><h4>Your storage</h4><span>No pools yet</span></div><span class="meter meter-wide"><i style="width:0%"></i></span><p class="setting-help">Create storage below to make room for your files.</p></article>'}
+      return `<article class="settings-card storage-pool"><div class="setting-row"><h4>${esc(p.name)}</h4><span>${p.mounted ? size(p.free) + ' free' : 'Needs attention'}</span></div><span class="meter meter-wide" role="meter" aria-label="${esc(p.name)} space used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><i style="transform:scaleX(${percent / 100})"></i></span><p class="setting-help">${p.mounted ? `${size(used)} used of ${size(p.total)}` : 'This storage is not connected. Its files have not been changed.'}</p></article>`;
+    }).join('') : '<article class="settings-card storage-pool"><div class="setting-row"><h4>Your storage</h4><span>No pools yet</span></div><span class="meter meter-wide"><i></i></span><p class="setting-help">Create storage below to make room for your files.</p></article>'}
     ${info.status?.state ? `<article class="settings-card"><div class="setting-row"><div><h4>${esc(info.status.name || 'Storage')}</h4><p class="setting-help">${esc(info.status.message)}</p></div><button class="pill" data-storage-resume>View progress</button></div></article>` : ''}`;
     $('storageDevices').textContent = disks.filter(d => d.system).map(d => `${d.model || 'System'} · ${d.path} · ${size(d.size)}`).join(' / ') || 'The system disk could not be identified. Creation stays off until disk checks pass.';
     $('createStorage').disabled = !info.available || busy();

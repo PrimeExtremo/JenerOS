@@ -299,9 +299,10 @@ async function pollSystem() {
 function renderApps(apps) {
   appCatalog = Array.isArray(apps) ? apps : [];
   const installed = appCatalog.filter(a => a.runtime ? !a.runtime.dataKept : a.status === 'running' || a.status === 'stopped');
-  const tiles = BUILTIN_TILES.filter(t => !installed.some(a => a.id === t.id));
-  $('homeTiles').innerHTML = [...tiles, ...installed.map(a => ({ id: a.id, name: a.name, icon: ['photos', 'drive', 'home', 'tv', 'relay'].includes(a.id) ? a.id : 'apps', status: a.status }))].map(t =>
-    `<button class="desktop-tile" data-app="${esc(t.id)}">${icon(t.icon)}<span class="tile-name">${esc(t.name)}</span>${t.soon ? '<span class="tile-status">Coming soon</span>' : t.status ? `<span class="tile-status">${esc({ running: 'Running', stopped: 'Stopped', error: 'Needs attention', unknown: 'Unavailable' }[t.status] || 'Unavailable')}</span>` : ''}</button>`).join('');
+  // A tile whose app can be installed today leads to it instead of saying "Coming soon".
+  const tiles = BUILTIN_TILES.filter(t => !installed.some(a => a.id === t.id)).map(t => appCatalog.some(a => a.id === t.id && a.available) ? { ...t, soon: '', note: 'Not installed' } : t);
+  $('homeTiles').innerHTML = [...tiles, ...installed.map(a => ({ id: a.id, name: a.name, icon: ['photos', 'drive', 'home', 'tv', 'relay', 'music', 'notes', 'docs', 'pdf', 'news', 'recipes', 'audiobooks', 'monitor', 'flows'].includes(a.id) ? a.id : 'apps', status: a.status }))].map(t =>
+    `<button class="desktop-tile" data-app="${esc(t.id)}">${icon(t.icon)}<span class="tile-name">${esc(t.name)}</span>${t.soon || t.note ? `<span class="tile-status">${t.note || 'Coming soon'}</span>` : t.status ? `<span class="tile-status">${esc({ running: 'Running', stopped: 'Stopped', error: 'Needs attention', unknown: 'Unavailable' }[t.status] || 'Unavailable')}</span>` : ''}</button>`).join('');
   filterApps();
 }
 document.addEventListener('jener:apps', event => renderApps(event.detail));
@@ -321,7 +322,9 @@ function openApp(id) {
   JenerUI.close($('settingsWindow'));
   const builtin = BUILTIN_TILES.find(t => t.id === id);
   const app = appCatalog.find(a => a.id === id);
-  if (app) { JenerStore.open('myapps'); return; }
+  // The Photos tile opens the store's Photos page until the app is installed.
+  const browse = builtin && app?.available && !(app.runtime && !app.runtime.dataKept);
+  if (app) { JenerStore.open(browse ? id : 'myapps'); return; }
   $('appWindowTitle').textContent = app?.name || builtin?.name || 'App';
   $('appWindowNote').textContent = app?.status === 'running' || app?.status === 'stopped'
     ? `${app.name} is ${app.status}. Launch and management controls are coming with app management.`

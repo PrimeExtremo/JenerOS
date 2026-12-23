@@ -13,7 +13,7 @@ window.JenerStore = (() => {
     { id: 'tools', name: 'Tools', icon: 'i-system', kind: 'handy tool' },
   ];
   const POPULAR = ['photos', 'tv', 'drive', 'home', 'relay'];
-  const ICONS = new Set(['photos', 'drive', 'home', 'tv', 'relay', 'apps', 'machines', 'system', 'disk']);
+  const ICONS = new Set(['photos', 'drive', 'home', 'tv', 'relay', 'apps', 'machines', 'system', 'disk', 'music', 'notes', 'docs', 'pdf', 'news', 'recipes', 'audiobooks', 'monitor', 'flows']);
   const POOLS = ['files', 'media', 'photos', 'backups', 'data'];
   const SOON = 'is coming soon. Nothing was changed on your box.';
   const SAMPLE = [
@@ -117,8 +117,12 @@ window.JenerStore = (() => {
     win.addEventListener('click', onClick);
     win.addEventListener('input', e => { if (e.target.id === 'storeSearch') { query = e.target.value; renderResults(); } });
     win.addEventListener('submit', e => e.preventDefault());
-    win.addEventListener('close', () => sheet.open && JenerUI.close(sheet));
-    win.addEventListener('close', () => { clearTimeout(pollTimer); if (manage?.open) JenerUI.close(manage); });
+    win.addEventListener('close', () => {
+      if (win.open) return; // A late event: the store was already opened again.
+      clearTimeout(pollTimer);
+      if (sheet.open) JenerUI.close(sheet);
+      if (manage?.open) JenerUI.close(manage);
+    });
     bindSheet();
   }
 
@@ -187,6 +191,7 @@ window.JenerStore = (() => {
     else if (d.storePower) changeApp(d.appId, d.storePower);
     else if (d.storeRemove) manageApp(d.storeRemove, 'uninstall');
     else if (d.storeCustom !== undefined) openSheet();
+    else if (d.storeSlide) { const b = $('#storeBanner'); b.scrollBy({ left: Number(d.storeSlide) * b.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   }
   function notice(text) {
     const box = $('#storeNotice');
@@ -194,6 +199,11 @@ window.JenerStore = (() => {
   }
 
   // ---------- pages ----------
+  function updateEdge(row) {
+    row.classList.toggle('store-more-right', row.scrollWidth - row.clientWidth - row.scrollLeft > 1);
+  }
+  const edges = new ResizeObserver(entries => entries.forEach(({ target }) => updateEdge(target)));
+
   function render(moveFocus) {
     const titles = { discover: 'Discover', search: 'Search', myapps: 'My Apps' };
     if (loaded && (view.page === 'app' && !apps.some(a => a.id === view.id) || view.page === 'cat' && !category(view.id))) { view = { page: 'discover' }; back = []; }
@@ -214,18 +224,25 @@ window.JenerStore = (() => {
     else if (Object.values(installs).some(s => s.state === 'error')) notice(Object.values(installs).find(s => s.state === 'error').message);
     else notice('');
     const page = $('#storePage'), active = document.activeElement, scroll = page.scrollTop;
+    const slides = [...page.querySelectorAll('.store-banner-track, .store-shelf, .store-pills, .store-shots')].map(el => el.scrollLeft);
     const attr = page.contains(active) && [...active.attributes].find(x => x.name === 'id' || x.name.startsWith('data-store-'));
-    const keep = attr && `[${attr.name}="${CSS.escape(attr.value)}"]`;
+    const keep = active.matches?.('.store-shots') ? '.store-shots' : attr && `[${attr.name}="${CSS.escape(attr.value)}"]`;
     page.innerHTML = !loaded && !apps.length && view.page !== 'search' ? '<p class="muted store-empty">Opening the App Store…</p>'
       : app ? appPage(app)
       : cat ? categoryPage(cat)
       : view.page === 'search' ? searchPage()
       : view.page === 'myapps' ? myAppsPage()
       : discoverPage();
+    edges.disconnect();
+    win.querySelectorAll('.store-sidebar nav, .store-pills, .store-shelf').forEach(row => {
+      edges.observe(row);
+      row.onscroll = () => updateEdge(row);
+    });
     if (view.page === 'search') renderResults();
     if (!moveFocus) {
       // Background refresh: keep the reader's place and focus.
       page.scrollTop = scroll;
+      page.querySelectorAll('.store-banner-track, .store-shelf, .store-pills, .store-shots').forEach((el, i) => { el.style.scrollBehavior = 'auto'; el.scrollLeft = slides[i] || 0; el.style.scrollBehavior = ''; });
       const again = keep && page.querySelector(keep);
       if (again) { again.focus({ preventScroll: true }); if (again.id === 'storeSearch') again.setSelectionRange(query.length, query.length); }
       return;
@@ -240,24 +257,25 @@ window.JenerStore = (() => {
 
   function discoverPage() {
     if (!apps.length) return '<div class="store-empty"><h4>The shelves are empty</h4><p class="muted">No apps came back from your box. Try again in a moment.</p></div>';
-    const [hero] = popular();
+    const top = popular();
     return `
-<section class="store-hero" aria-labelledby="storeHeroTitle">
-  <div class="store-hero-text"><span class="tag">Featured</span><h4 id="storeHeroTitle">${esc(hero.name)}</h4><p>${esc(hero.tagline)}</p>
-    <button class="pill pill-accent" data-store-app="${esc(hero.id)}">Take a look<span class="sr-only"> at ${esc(hero.name)}</span></button></div>
-  <div class="store-hero-art store-art store-art-${iconFor(hero)}" aria-hidden="true">${appIcon(hero, 'store-hero-icon')}<svg class="store-art-ghost" viewBox="0 0 24 24"><use href="#i-${iconFor(hero)}"/></svg><span class="store-art-dot"></span><span class="store-art-dot"></span></div>
+<nav class="store-pills" aria-label="Categories">${CATEGORIES.map(c => `<button class="store-pill" data-store-nav="cat:${c.id}">${use(c.icon)}${c.name}</button>`).join('')}</nav>
+<section class="store-banner" aria-label="Featured apps">
+  <div class="store-banner-track" id="storeBanner">${top.map(slide).join('')}</div>
+  <div class="store-banner-nav"><button class="icon-button" data-store-slide="-1" aria-label="Previous featured app">${use('i-store-back')}</button><button class="icon-button store-next" data-store-slide="1" aria-label="Next featured app">${use('i-store-back')}</button></div>
 </section>
-<section class="store-section" aria-labelledby="storePopular"><h4 id="storePopular">Popular</h4>
-  <div class="store-cards">${popular().map(card).join('')}</div></section>
-<section class="store-section" aria-labelledby="storeNew"><h4 id="storeNew">New</h4>
-  <ul class="store-list">${newest().slice(0, 6).map(row).join('')}</ul></section>`;
+<section class="store-section" aria-labelledby="storeHot"><h4 id="storeHot">Featured</h4>
+  <div class="store-shelf">${top.map(tile).join('')}</div></section>
+<section class="store-section store-panel" aria-labelledby="storeNew"><h4 id="storeNew">Just added</h4>
+  <ul class="store-grid-list">${newest().slice(0, 9).map(row).join('')}</ul></section>`;
   }
-  const card = a => `<button class="store-card" data-store-app="${esc(a.id)}"><span class="store-card-art store-art store-art-${iconFor(a)}" aria-hidden="true">${appIcon(a)}<svg class="store-art-ghost" viewBox="0 0 24 24"><use href="#i-${iconFor(a)}"/></svg></span><span class="store-card-text"><strong>${esc(a.name)}</strong><span>${esc(a.tagline)}</span></span></button>`;
+  const slide = a => `<article class="store-slide store-art store-art-${iconFor(a)}"><div class="store-slide-text">${appIcon(a, 'store-hero-icon')}<h4>${esc(a.name)}</h4><p>${esc(a.tagline)}</p><p class="store-slide-by">Built on ${esc(a.upstream || a.developer || a.name)}</p><button class="pill" data-store-app="${esc(a.id)}">View<span class="sr-only"> ${esc(a.name)}</span></button></div><svg class="store-art-ghost" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${iconFor(a)}"/></svg></article>`;
+  const tile = a => `<button class="store-tile" data-store-app="${esc(a.id)}">${appIcon(a)}<strong>${esc(a.name)}</strong><span>${esc(a.upstream || a.developer || '')}</span></button>`;
   const row = a => `<li><button class="store-row" data-store-app="${esc(a.id)}">${appIcon(a)}<span class="store-row-text"><strong>${esc(a.name)}</strong><span>${esc(a.tagline)}</span></span><span class="store-row-meta">${installed(a) ? statusText(a) : esc(category(a.category)?.name || 'App')}</span></button></li>`;
 
   function categoryPage(cat) {
     const list = apps.filter(a => a.category === cat.id);
-    return list.length ? `<p class="section-caption">${esc(cat.name)} apps for your box.</p><ul class="store-list">${list.map(row).join('')}</ul>`
+    return list.length ? `<div class="store-shelf" role="group" aria-label="${esc(cat.name)} apps">${list.map(tile).join('')}</div>`
       : `<div class="store-empty">${use(cat.icon)}<h4>Nothing here yet</h4><p class="muted">We're still picking good ${esc(cat.kind)} apps. Peek at Discover in the meantime.</p><button class="pill" data-store-nav="discover">Back to Discover</button></div>`;
   }
 
@@ -278,7 +296,7 @@ window.JenerStore = (() => {
     const label = busy ? (st.progress ? `${st.progress}%` : 'Waiting...') : installed(a) ? 'Installed' : !a.available || st.state === 'soon' ? 'Coming soon' : 'Install';
     const off = installed(a) || busy || st.state === 'soon' || !a.available || pending() || offline || !snapshot?.available;
     return `<div class="store-install">
-  <button class="pill pill-accent store-install-button${busy ? ' busy' : ''}" data-store-install="${esc(a.id)}" aria-describedby="storeInstallNote"${off ? ' aria-disabled="true"' : ''}${busy ? ' aria-busy="true"' : ''}>
+  <button class="pill pill-accent store-install-button${busy ? ' busy' : ''}${!busy && !installed(a) ? ' no-ring' : ''}" data-store-install="${esc(a.id)}" aria-describedby="storeInstallNote"${off ? ' aria-disabled="true"' : ''}${busy ? ' aria-busy="true"' : ''}>
     <svg class="store-ring" viewBox="0 0 36 36" aria-hidden="true"><g transform="rotate(-90 18 18)"><circle class="store-ring-track" cx="18" cy="18" r="14"/>${installed(a) || st.progress ? `<circle class="store-ring-fill" cx="18" cy="18" r="14" style="--progress:${installed(a) ? 100 : st.progress}"/>` : ''}</g>${installed(a) ? '<path class="store-ring-check" d="M12.5 18.5l3.5 3.5 7.5-8" pathLength="1"/>' : ''}</svg>
     <span>${label}<span class="sr-only"> ${esc(a.name)}</span></span></button>
   <p class="store-help" id="storeInstallNote">${esc(st.message || (installed(a) ? `${a.name} is ${statusText(a).toLowerCase()}.` : `Needs about ${size(a.requirements?.memoryMB)} of memory.`))}</p></div>`;
@@ -302,31 +320,32 @@ window.JenerStore = (() => {
   function appPage(a) {
     const cat = category(a.category);
     const shots = Array.isArray(a.screenshots) ? a.screenshots : [];
-    const chips = [['Category', cat?.name || 'App'], ['Developer', a.developer || a.upstream || 'Not listed'], ['Min memory', size(a.requirements?.memoryMB)], ['Disk use', a.requirements?.diskGB ? `${a.requirements.diskGB} GB` : 'Not listed']];
+    const chips = [['Category', cat?.name || 'App'], ['Min memory', size(a.requirements?.memoryMB)], ['Disk use', a.requirements?.diskGB ? `${a.requirements.diskGB} GB` : 'Not listed']];
     return `
 <section class="store-app-head">${appIcon(a, 'store-app-icon')}
-  <div class="store-app-title"><h4>${esc(a.name)}</h4><p>${esc(a.tagline)}</p>${a.upstream ? `<p class="store-help">Built on ${esc(a.upstream)}</p>` : ''}</div>
+  <div class="store-app-title"><h4>${esc(a.name)}</h4><p class="store-app-developer">${esc(a.developer || a.upstream || 'Developer not listed')}</p><p>${esc(a.tagline)}</p>${a.upstream && a.developer && a.upstream !== a.developer ? `<p class="store-help">Built on ${esc(a.upstream)}</p>` : ''}</div>
   ${installButton(a)}
 </section>
 ${installed(a) ? `<div class="store-app-actions">${actions(a)}</div>` : ''}
-<dl class="store-chips">${chips.map(([k, v]) => `<div class="store-chip"><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-<section class="store-section" aria-labelledby="storeShots"><h4 id="storeShots">Screenshots</h4>
-  ${shots.length ? `<div class="store-shots" tabindex="0" role="group" aria-label="${esc(a.name)} screenshots, scroll sideways">${shots.map((_, i) => `<img src="/api/store/${encodeURIComponent(a.id)}/screenshots/${i}" alt="${esc(a.name)} screenshot ${i + 1} of ${shots.length}" loading="lazy">`).join('')}</div>`
-    : `<div class="store-shots-empty store-art store-art-${iconFor(a)}">${appIcon(a)}<p>Screenshots are on their way. Until then, here's the gist: ${esc(a.tagline)}</p></div>`}</section>
-<section class="store-section store-text" aria-labelledby="storeWhatsNew"><h4 id="storeWhatsNew">What's new</h4><p class="store-help">Version ${esc(a.version || 'not listed')}</p><p>${esc(a.whatsNew || 'No notes for this version yet.')}</p></section>
-<section class="store-section store-text" aria-labelledby="storeAbout"><h4 id="storeAbout">About</h4>${String(a.description || a.tagline).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}
-  ${a.web?.host ? `<p class="store-help">Opens on port ${esc(a.web.host)} on your home network. Each app has its own sign-in.</p>` : ''}</section>`;
+${shots.length ? `<section class="store-section" aria-labelledby="storeShots"><h4 id="storeShots">Screenshots</h4>
+  <div class="store-shots" tabindex="0" role="group" aria-label="${esc(a.name)} screenshots, scroll sideways">${shots.map((_, i) => `<img src="/api/store/${encodeURIComponent(a.id)}/screenshots/${i}" alt="${esc(a.name)} screenshot ${i + 1} of ${shots.length}" loading="lazy">`).join('')}</div></section>` : ''}
+<section class="store-section store-panel store-text" aria-labelledby="storeAbout"><h4 id="storeAbout">About</h4>${String(a.description || a.tagline).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}
+  ${a.web?.host ? `<p class="store-help">Opens on port ${esc(a.web.host)} on your home network.${a.available ? ' Make its account right after installing. Until you do, anyone on your home network could make it and take over the app.' : ''}</p>` : ''}</section>
+<section class="store-section store-panel store-text" aria-labelledby="storeWhatsNew"><h4 id="storeWhatsNew">What's new</h4><p class="store-help">Version ${esc(a.version || 'not listed')}</p><p>${esc(a.whatsNew || 'No notes for this version yet.')}</p></section>
+<section class="store-section store-panel store-text" aria-labelledby="storeRequirements"><h4 id="storeRequirements">Requirements</h4>
+  <dl class="store-chips">${chips.map(([k, v]) => `<div class="store-chip"><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
   }
 
   function myAppsPage() {
     const mine = apps.filter(installed);
-    const dash = '<span class="store-help">Not measured</span>';
-    const rows = mine.map(a => `<tr><th scope="row"><span class="store-cell-app">${appIcon(a)}${esc(a.name)}</span></th>
+    const dash = '<span class="store-help"><span aria-hidden="true">–</span><span class="sr-only">Not measured</span></span>';
+    const awake = s => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
+    const rows = mine.map(a => `<tr><th scope="row"><button class="store-cell-app store-row" data-store-app="${esc(a.id)}">${appIcon(a)}${esc(a.name)}</button></th>
   <td data-label="Status"><span class="store-status store-status-${a.status === 'running' ? 'on' : 'off'}">${statusText(a)}</span></td>
-  <td data-label="Port">${esc(a.runtime?.port || a.web?.host || 'Unavailable')}</td><td data-label="Uptime">${a.status === 'running' && a.runtime?.uptimeSec ? `${Math.floor(a.runtime.uptimeSec / 60)} min` : dash}</td><td data-label="Memory">${a.status === 'running' ? size(Math.round((a.runtime?.memoryBytes || 0) / 1048576)) : dash}</td><td data-label="CPU">${a.status === 'running' && Number.isFinite(a.runtime?.cpuPercent) ? `${a.runtime.cpuPercent.toFixed(1)}%` : dash}</td>
+  <td data-label="Port">${esc(a.runtime?.port || a.web?.host || 'Unavailable')}</td><td data-label="Uptime">${a.status === 'running' && a.runtime?.uptimeSec ? awake(a.runtime.uptimeSec) : dash}</td><td data-label="Memory">${a.status === 'running' ? size(Math.round((a.runtime?.memoryBytes || 0) / 1048576)) : dash}</td><td data-label="CPU">${a.status === 'running' && Number.isFinite(a.runtime?.cpuPercent) ? `${a.runtime.cpuPercent.toFixed(1)}%` : dash}</td>
   <td data-label="Actions">${actions(a)}${a.runtime?.message ? `<p class="store-help">${esc(a.runtime.message)}</p>` : ''}</td></tr>`).join('');
     return `<p class="section-caption">Apps on this box. CPU shows usage across all cores. Uninstall keeps your files unless you choose to delete them.</p>
-<div class="store-table-wrap"><table class="store-table"><caption class="sr-only">Installed apps</caption>
+<div class="store-table-wrap store-panel"><table class="store-table"><caption class="sr-only">Installed apps</caption>
 <thead><tr><th scope="col">App</th><th scope="col">Status</th><th scope="col">Port</th><th scope="col">Uptime</th><th scope="col">Memory</th><th scope="col">CPU</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
 <tbody>${rows || `<tr class="store-table-empty"><td colspan="7"><strong>No apps yet</strong><p class="muted">Apps you install show up here with their status and port.</p><button class="pill" data-store-nav="discover">Find an app</button></td></tr>`}</tbody></table></div>`;
   }

@@ -101,7 +101,7 @@
 .apps-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 0 9px; }
 .apps-heading h2 { font: 700 1.05rem var(--display); }
 .desktop-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px; }
-.desktop-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; min-height: 148px; padding: 20px 8px 16px; border-radius: 14px; cursor: pointer; text-decoration: none; text-align: center; color: var(--ink); transition: translate var(--t-quick) var(--ease), scale 200ms var(--ease), box-shadow var(--t-quick) var(--ease), background-color var(--t-quick) var(--ease); }
+.desktop-tile { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 13px; min-height: 148px; padding: 20px 8px 16px; border-radius: 14px; cursor: pointer; text-decoration: none; text-align: center; color: var(--ink); transition: translate var(--t-quick) var(--ease), scale 200ms var(--ease), box-shadow var(--t-quick) var(--ease), background-color var(--t-quick) var(--ease); }
 .desktop-tile:hover { background: var(--card); translate: 0 -2px; box-shadow: var(--shadow-up); }
 .desktop-tile:active { scale: .97; box-shadow: var(--shadow); transition-duration: var(--t-quick), 80ms, 80ms, var(--t-quick); }
 .desktop-tile:focus-visible { translate: 0 -2px; transition-duration: 0s, 200ms, 0s, 0s; }
@@ -140,6 +140,7 @@
 .settings-card { margin: 0 0 13px; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 48px; font-size: .8rem; }
 .setting-row > :last-child { max-width: 62%; text-align: right; }
+#appearance { text-align: left; }
 .setting-row select { min-height: 44px; width: min(240px, 58%); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; background: var(--window); color: var(--ink); text-align: left; }
 .setting-list { padding-block: 4px; }
 .setting-list .setting-row + .setting-row { border-top: 1px solid var(--line); }
@@ -379,11 +380,12 @@ html[data-avatar] { color: var(--ink); }
   .desktop .settings-window[open] { display: flex; flex-direction: column; }
   .desktop .sheet-grabber { display: grid; place-items: center; flex: none; height: 28px; margin: -12px -16px 4px; touch-action: none; cursor: grab; }
   .desktop .sheet-grabber::before { content: ''; width: 36px; height: 5px; border-radius: 3px; background: var(--soft); opacity: .45; }
-  .desktop .settings-sidebar { display: flex; align-items: center; gap: 6px; flex: none; max-height: none; overflow: visible; margin: 0 0 8px; padding: 4px; border-radius: 999px; }
+  .desktop .settings-sidebar { display: flex; align-items: center; gap: 6px; flex: none; max-height: none; overflow: visible; margin: 0 0 8px; padding: 4px; border-radius: 22px; }
   .settings-brand { display: none; }
   .desktop .settings-sidebar nav { flex: 1; min-width: 0; max-width: 100%; display: flex; flex-wrap: nowrap; gap: 2px; padding: 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
   .desktop .settings-sidebar nav::-webkit-scrollbar { display: none; }
-  .desktop .settings-sidebar nav button { flex: none; min-height: 44px; width: auto; padding: 8px 14px; border-radius: 999px; scroll-snap-align: start; font-size: .875rem !important; }
+  /* Icon over label, like a tab bar, so all five sections show at once. */
+  .desktop .settings-sidebar nav button { flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; width: auto; padding: 5px 4px; border-radius: 18px; scroll-snap-align: start; font-size: .75rem !important; line-height: 1.2; }
   .desktop .power-button { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 999px; }
   .desktop .power-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The corner mark becomes a quiet footer so it never sits on top of cards. */

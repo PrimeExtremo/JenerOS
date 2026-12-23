@@ -185,6 +185,15 @@ main { max-width: 1140px; margin: 0 auto; padding: 52px 16px 120px; outline: non
 .icon-disk { background: var(--c-disk); }
 .icon-machines { background: var(--c-machines); }
 .icon-system { background: var(--c-system); }
+.icon-music { background: var(--c-machines); }
+.icon-flows { background: var(--c-machines); }
+.icon-notes { background: var(--c-home); }
+.icon-docs { background: var(--c-drive); }
+.icon-pdf { background: var(--c-apps); }
+.icon-news { background: var(--c-photos); }
+.icon-recipes { background: var(--c-relay); }
+.icon-audiobooks { background: var(--c-disk); }
+.icon-monitor { background: var(--c-system); }
 
 /* ---------- store ---------- */
 .store {
@@ -321,7 +330,7 @@ main { max-width: 1140px; margin: 0 auto; padding: 52px 16px 120px; outline: non
 .privacy-table { overflow-x: auto; margin-top: 16px; }
 .box-facts { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .box-facts th, .box-facts td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.box-facts th { color: var(--soft); font-weight: 400; }
+.box-facts th { color: var(--soft); font-weight: 400; overflow-wrap: break-word; }
 .box-facts td { font-weight: 600; }
 .privacy-table .box-facts { min-width: 620px; }
 .privacy-table td { font-weight: 400; }

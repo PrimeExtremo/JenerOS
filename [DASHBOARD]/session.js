@@ -1,7 +1,8 @@
 // Cookies stay with the browser; no session token or password enters storage.
 window.JenerSession = {
   loginURL() {
-    const next = location.pathname === '/screen.html' ? '/screen.html' : '/' + location.hash;
+    const page = ['/screen.html', '/classic.html'].includes(location.pathname) ? location.pathname : '/';
+    const next = page + (page === '/screen.html' ? '' : location.hash);
     return '/login?next=' + encodeURIComponent(next);
   },
   async fetch(path, options) {
@@ -15,6 +16,6 @@ window.JenerSession = {
   destination() {
     const next = new URLSearchParams(location.search).get('next') || '/';
     // Fixed local destinations, including the existing dashboard panels.
-    return next === '/screen.html' || /^\/(?:#\/(?:home|files|apps|settings|storage|network|account|system|photos|backup|machines))?$/.test(next) ? next : '/';
+    return next === '/screen.html' || /^\/(?:classic\.html)?(?:#\/(?:home|files|apps|settings|storage|network|account|system|photos|backup|machines))?$/.test(next) ? next : '/';
   },
 };

@@ -110,6 +110,8 @@
 .continue-label { display: none; }
 .onboarding-page .setup-actions .ui-icon { width: 24px; height: 24px; }
 .onboarding-page .setup-actions #next { display: inline-flex; align-items: center; justify-content: center; }
+/* Still clickable, so a tap can explain what is missing. */
+.onboarding-page .setup-actions #next[aria-disabled="true"] { opacity: .6; }
 .onboarding-page .feature-tile svg { stroke-width: 1.75; }
 [data-theme="dark"] img.setup-logo { filter: invert(1); }
 @media (max-width: 680px), (max-height: 500px) and (max-width: 960px) {

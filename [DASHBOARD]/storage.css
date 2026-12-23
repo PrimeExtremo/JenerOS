@@ -2,14 +2,13 @@
 .storage-bays-card { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 12px; }
 .storage-bays-card p { margin: 5px 0 0; }
 .storage-bays { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
-.storage-bay { display: grid; justify-items: center; gap: 5px; width: 66px; min-height: 94px; padding: 10px 4px; border: 1px dashed var(--soft); border-radius: 10px; color: var(--soft); font-size: .8rem; }
+.storage-bay { display: grid; justify-items: center; gap: 5px; min-width: 78px; min-height: 94px; padding: 10px; border: 1px dashed var(--soft); border-radius: 10px; color: var(--soft); font-size: .8rem; }
 .storage-bay.occupied { border-style: solid; border-color: var(--line); background: var(--hover); color: var(--ink); }
 .storage-bay small { color: var(--soft); }
 .storage-disk-icon { width: 34px; height: 34px; color: var(--accent-ink); }
-.empty-bay { width: 28px; height: 34px; border-radius: 4px; background: var(--track); }
 .storage-system-list .setting-row { gap: 12px; }
 .storage-system-list .setting-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.storage-create-card { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: 150px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.storage-create-card { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: 128px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 .storage-create-card h4 { font-size: 1.55rem; }
 .storage-create-card p { max-width: 270px; color: var(--soft); }
 .storage-create-card > div:first-child { z-index: 1; }

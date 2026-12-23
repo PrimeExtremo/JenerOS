@@ -32,7 +32,7 @@
     };
     openSettings('storage'); await JenerStorage.load();
     assert(!$('createStorage').disabled, 'creation available after inventory');
-    assert(document.querySelectorAll('.storage-bay').length > disks.length, 'empty bay placeholder');
+    assert(document.querySelectorAll('.storage-bay').length === disks.length, 'only real disks are drawn');
     assert(document.querySelector('.storage-system-list').textContent.includes('/dev/sda'), 'system disk row');
     const layout = () => {
       const win = $('storageWindow'), rect = win.getBoundingClientRect();

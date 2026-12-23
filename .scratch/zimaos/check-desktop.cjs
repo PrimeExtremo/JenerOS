@@ -99,6 +99,10 @@ vm.runInContext(source.slice(0, source.indexOf('// ---------- start ----------')
 const run = code => vm.runInContext(code, context);
 run('renderApps(SAMPLE_STORE)');
 assert.equal(element('homeTiles').children.length, 6);
+assert.match(element('homeTiles').innerHTML, /Photos<\/span><span class="tile-status">Coming soon/);
+run('renderApps([{ id: "photos", name: "Photos", available: true, status: "not-installed" }])');
+assert.match(element('homeTiles').innerHTML, /Photos<\/span><span class="tile-status">Not installed/, 'an installable app is not "coming soon"');
+run('renderApps(SAMPLE_STORE)');
 element('appSearch').value = 'photos'; run('filterApps()');
 assert.equal(element('homeTiles').children.filter(el => !el.hidden).length, 1);
 element('appSearch').value = 'nothing matches'; run('filterApps()'); assert.equal(element('searchEmpty').hidden, false);

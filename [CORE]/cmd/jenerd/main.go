@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/PrimeExtremo/JenerOS/core/internal/access"
@@ -145,6 +146,16 @@ func main() {
 		if r.URL.Path == "/login" {
 			r = r.Clone(r.Context())
 			r.URL.Path = "/login.html"
+		}
+		// The real box dashboard is the home page; the Glass sample preview stays at /index.html.
+		if r.URL.Path == "/" {
+			r = r.Clone(r.Context())
+			r.URL.Path = "/classic.html"
+		}
+		// Files only: never list what is inside a folder.
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
 		}
 		web.ServeHTTP(w, r)
 	})

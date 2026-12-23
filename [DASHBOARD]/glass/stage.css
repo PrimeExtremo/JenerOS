@@ -4,3 +4,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #120d09; }
 .dc-splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #1f1913; transition: opacity .6s ease, visibility .6s; }
 .dc-splash > div { transform-origin: 50% 50%; }
 .dc-splash.done { opacity: 0; visibility: hidden; }
+
+/* Keep real device controls reachable outside the scaled design board. */
+.preview-tools { position: fixed; z-index: 110; inset: auto 1rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: 46rem; margin-inline: auto; padding: .8rem 1rem; border: 1px solid #8c7364; border-radius: 1rem; background: #211912; color: #f6f1e7; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 8px 30px #0006; }
+.preview-tools p { margin: 0; }
+.preview-tools strong, .preview-tools span { display: block; }
+.preview-tools span { color: #d7c7bb; }
+.preview-tools a { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 44px; padding-inline: 1rem; border-radius: .7rem; background: #f6f1e7; color: #211912; font-weight: 650; text-decoration: none; }
+.preview-tools a:hover { background: #ffd9c4; }
+.preview-tools a:focus-visible { outline: 3px solid #d97757; outline-offset: 4px; }
+@media (max-width: 480px) { .preview-tools { inset-inline: .5rem; bottom: max(.5rem, env(safe-area-inset-bottom)); padding: .7rem; gap: .5rem; font-size: 12px; } .preview-tools a { padding-inline: .7rem; } }

@@ -2,8 +2,8 @@
 // designs use: {{path}} values, <sc-for>, <sc-if>, <dc-import> and on* handlers.
 // Elements made by different <sc-if> branches never patch into each other, so a
 // newly shown branch remounts and its entrance animation plays.
-// Templates are parsed inert in <template>; handlers are set as properties, so
-// nothing inline ever runs and the box's CSP stays strict.
+// Event bindings become data attributes before parsing: Chromium checks inline
+// handlers even in template contents. Functions are then assigned as properties.
 (() => {
   'use strict';
   const defs = {};
@@ -95,7 +95,12 @@
       for (const a of node.attributes) {
         if (a.name.startsWith('hint-')) continue;
         const m = FULL.exec(a.value);
-        if (m && /^on./.test(a.name)) { const fn = get(scope, m[1]); if (typeof fn === 'function') el.__ev[a.name.slice(2).toLowerCase()] = fn; continue; }
+        if (a.name.startsWith('data-dc-on')) {
+          const fn = m && get(scope, m[1]);
+          if (typeof fn === 'function') el.__ev[a.name.slice('data-dc-on'.length).toLowerCase()] = fn;
+          continue;
+        }
+        if (/^on./.test(a.name)) continue;
         const v = m ? get(scope, m[1]) : a.value.includes('{{') ? a.value.replace(PART, (_, p) => text(get(scope, p))) : a.value;
         if (v === false || v == null) continue;
         el.setAttribute(a.name, v === true ? '' : String(v));
@@ -149,7 +154,7 @@
   window.DC = {
     define(name, html, Component, defaults) {
       const template = document.createElement('template');
-      template.innerHTML = html;
+      template.innerHTML = html.replace(/(\s)on([a-z]+)(\s*=\s*["'])/gi, '$1data-dc-on$2$3');
       defs[name] = { template, Component, defaults: defaults || {} };
     },
     mount(name, target, props) {

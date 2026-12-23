@@ -69,7 +69,7 @@
     click('[data-store-remove="photos"]');click('[name="deleteData"]');
     click('#storeManage [type="submit"]');assert(posts.length===4,'delete without confirmation');
     document.getElementById('appConfirm').value='photos';
-    fail=true;click('#storeManage [type="submit"]');await until(()=>posts.length===5 && !document.querySelector('#storeManage [type="submit"]').disabled);
+    fail=true;click('#storeManage [type="submit"]');await until(()=>posts.length===5 && document.querySelector('[data-manage-status]').textContent.includes('port is in use'));
     const deletion=JSON.parse(posts[4].options.body);
     assert(deletion.deleteData===true&&deletion.confirm==='photos','delete confirmation lost');
     assert(document.querySelector('[data-manage-status]').textContent.includes('port is in use'),'action error hidden');
