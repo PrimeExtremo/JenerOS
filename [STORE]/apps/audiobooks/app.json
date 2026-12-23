@@ -7,7 +7,7 @@
   "version": "0.1.0",
   "added": "2026-11-14",
   "category": "media",
-  "icon": "apps",
+  "icon": "audiobooks",
   "tagline": "Audiobooks and podcasts that remember where you stopped.",
   "description": "Audiobooks keeps your audiobooks and podcasts in one library and remembers your place on every device. Put your files in the app audiobooks or podcasts folder on your selected storage. It is built on Audiobookshelf, a free and open-source audiobook server.",
   "whatsNew": "Installs on your box with saved files, live status and start and stop controls. Finish account setup when you first open the app.",
@@ -22,7 +22,7 @@
   "services": [
     {
       "name": "server",
-      "image": "ghcr.io/advplyr/audiobookshelf:2.37.2",
+      "image": "ghcr.io/advplyr/audiobookshelf:2.37.2@sha256:b897c33f05972fb1bf484f7487bc878fa91ec8691335c1db6e2929c3a7658efa",
       "env": {},
       "mounts": [
         {

@@ -60,7 +60,15 @@ func TestInstallUsesOCIAndPersistsSecretsBeforeStart(t *testing.T) {
 	m.Web.Host = l.Addr().(*net.TCPAddr).Port
 	l.Close()
 	rec := record{Manifest: m, Pool: SystemPool, Secrets: map[string]string{}, Hosts: map[string]string{}}
-	created, pulled, checked := 0, 0, 0
+	created, pulled, checked, synced := 0, 0, 0, 0
+	realSync := syncDisks
+	defer func() { syncDisks = realSync }()
+	syncDisks = func() {
+		if stored, err := readRecord(p, "photos"); err != nil || stored.State != "installing" {
+			t.Error("marked installed before the files were on the disk")
+		}
+		synced = created
+	}
 	c := fakeClient(t, func(w http.ResponseWriter, r *http.Request) {
 		meta := any(map[string]any{})
 		switch {
@@ -102,6 +110,9 @@ func TestInstallUsesOCIAndPersistsSecretsBeforeStart(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"type": "sync", "metadata": meta})
 	})
 	w := worker{p: p, c: c, health: func(_ context.Context, host string, h catalog.Health) error {
+		if synced != 4 {
+			t.Error("started before the new files were on the disk")
+		}
 		if created != 4 || host != "10.88.0."+strconv.Itoa(10+checked) {
 			t.Error("started before creation or wrong dependency order")
 		}
@@ -201,17 +212,49 @@ func TestUninstallKeepsFilesAndSecrets(t *testing.T) {
 	}
 }
 
-func TestUninstallDoesNotTouchForeignObjects(t *testing.T) {
-	p := testPaths(t)
-	if err := safeDir(p.Private, 0o700); err != nil {
-		t.Fatal(err)
+// With ownership not recorded, only objects carrying the app's own description
+// (an install cut off by a power loss) may be changed. Anything else is only read.
+func TestUninstallTouchesOnlyItsOwnObjects(t *testing.T) {
+	for description, want := range map[string]int{"someone else's": 0, "JenerOS app tv": 3} {
+		p := testPaths(t)
+		if err := safeDir(p.Private, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		rec := testRecord(t, p)
+		rec.State, rec.OwnProject, rec.OwnNetwork = "installing", false, false
+		deleted := 0
+		c := fakeClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "DELETE" {
+				deleted++
+			}
+			if r.Method != "GET" && want == 0 {
+				t.Errorf("foreign engine object changed: %s %s", r.Method, r.URL.Path)
+			}
+			json.NewEncoder(w).Encode(map[string]any{"type": "sync", "metadata": map[string]string{"status": "Stopped", "description": description}})
+		})
+		w := worker{p: p, c: c}
+		if err := w.uninstall(context.Background(), rec, false); err != nil {
+			t.Fatal(err)
+		}
+		if deleted != want {
+			t.Fatalf("%s: deleted %d objects, want %d", description, deleted, want)
+		}
 	}
+}
+
+func TestReinstallPinsTheSameTag(t *testing.T) {
+	p := testPaths(t)
 	rec := testRecord(t, p)
-	rec.OwnProject, rec.OwnNetwork = false, false
-	c := fakeClient(t, func(w http.ResponseWriter, r *http.Request) { t.Error("foreign engine object touched") })
-	w := worker{p: p, c: c}
-	if err := w.uninstall(context.Background(), rec, false); err != nil {
-		t.Fatal(err)
+	want := rec.Manifest.Services[0].Image
+	tag, _, _ := strings.Cut(want, "@")
+	for saved, expected := range map[string]string{tag: want, tag + "1": tag + "1"} {
+		rec.Manifest.Services[0].Image = saved
+		if err := pinImages(p, &rec); err != nil {
+			t.Fatal(err)
+		}
+		if got := rec.Manifest.Services[0].Image; got != expected {
+			t.Fatalf("%s became %s", saved, got)
+		}
 	}
 }
 
@@ -244,6 +287,12 @@ func TestStartFailurePersistsUntilSuccessfulRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := fakeClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/state") {
+			json.NewEncoder(w).Encode(map[string]any{"type": "sync", "metadata": map[string]any{"config": map[string]string{
+				"user.jeneros.app": "tv", "security.idmap.isolated": "true", "limits.processes": "4096",
+			}}})
+			return
+		}
 		json.NewEncoder(w).Encode(map[string]any{"type": "sync", "metadata": map[string]string{"status": "Running"}})
 	})
 	w := worker{p: p, c: c}

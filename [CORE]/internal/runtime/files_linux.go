@@ -69,7 +69,11 @@ func safeDir(path string, mode os.FileMode) error {
 	}
 	st, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return os.Mkdir(path, mode)
+		if err := os.Mkdir(path, mode); !errors.Is(err, os.ErrExist) {
+			return err
+		}
+		// Another app made it first. Check it like any other folder.
+		st, err = os.Lstat(path)
 	}
 	if err != nil {
 		return err

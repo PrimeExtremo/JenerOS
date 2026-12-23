@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PrimeExtremo/JenerOS/core/internal/system"
@@ -34,42 +35,8 @@ func Refresh(p Paths, restore bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	if restore {
-		entries, err := os.ReadDir(p.Private)
-		if err != nil {
+		if err := w.restoreAll(ctx); err != nil {
 			return err
-		}
-		for _, e := range entries {
-			if !strings.HasSuffix(e.Name(), ".json") {
-				continue
-			}
-			rec, err := readRecord(p, strings.TrimSuffix(e.Name(), ".json"))
-			if err != nil {
-				return err
-			}
-			if rec.State == "installed" {
-				w.snap.Progress = Progress{App: rec.Manifest.ID, Action: "start"}
-				_, err := dataDir(p, rec)
-				if err == nil {
-					err = w.start(ctx, rec)
-				}
-				if err != nil {
-					rec.Message = err.Error()
-					if e := saveRecord(p, rec); e != nil {
-						return e
-					}
-					if e := w.progress("failed", 0, err.Error()); e != nil {
-						return e
-					}
-				} else {
-					rec.Message = ""
-					if err := saveRecord(p, rec); err != nil {
-						return err
-					}
-					if err := w.progress("done", 100, "Your app is ready."); err != nil {
-						return err
-					}
-				}
-			}
 		}
 	} else if active(w.snap.Progress.Stage) {
 		// Holding the lock proves that no worker is still doing this job.
@@ -86,6 +53,72 @@ func Refresh(p Paths, restore bool) error {
 	}
 	w.snap.Updated = time.Now().UTC()
 	return atomicJSON(p.Public, w.snap, 0o644)
+}
+
+// restoreAll starts saved apps a few at a time, so one app that never becomes
+// ready cannot keep the others off. A failed app is recorded and shown.
+func (w *worker) restoreAll(ctx context.Context) error {
+	entries, err := os.ReadDir(w.p.Private)
+	if err != nil {
+		return err
+	}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var errs error
+	before := w.snap.Progress
+	last := before
+	slots := make(chan struct{}, 3)
+	for _, e := range entries {
+		id, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok {
+			continue
+		}
+		wg.Add(1)
+		slots <- struct{}{}
+		app := *w // Each app reports its own progress.
+		go func() {
+			defer func() { <-slots; wg.Done() }()
+			err := app.restoreSaved(ctx, id)
+			mu.Lock()
+			defer mu.Unlock()
+			errs = errors.Join(errs, err)
+			// Show a failure rather than another app's success.
+			if p := app.snap.Progress; p != before && (last == before || last.Stage != "failed") {
+				last = p
+			}
+		}()
+	}
+	wg.Wait()
+	w.snap.Progress = last
+	return errors.Join(errs, atomicJSON(w.p.Public, w.snap, 0o644))
+}
+
+func (w *worker) restoreSaved(ctx context.Context, id string) error {
+	rec, err := readRecord(w.p, id)
+	if err != nil {
+		return err
+	}
+	if rec.State != "installed" && rec.State != "stopped" {
+		return nil
+	}
+	w.snap.Progress = Progress{App: id, Action: "start"}
+	if rec.State == "installed" {
+		_, err = dataDir(w.p, rec)
+	}
+	if err == nil {
+		err = w.restoreApp(ctx, &rec, rec.State == "installed")
+	}
+	stage, percent, message := "done", 100, "Your app is ready."
+	if rec.State == "stopped" {
+		message = "Your app is stopped."
+	}
+	if err != nil {
+		stage, percent, rec.Message = "failed", 0, err.Error()
+	}
+	if rec.Message != "" {
+		message = rec.Message
+	}
+	return errors.Join(saveRecord(w.p, rec), w.progress(stage, percent, message))
 }
 
 func (w *worker) refresh(ctx context.Context) error {
@@ -144,7 +177,9 @@ func (w *worker) refresh(ctx context.Context) error {
 		if rec.State == "installing" || rec.State == "removing" {
 			a.State, a.Message = "error", "The install did not finish. Uninstall it before trying again. Your files will be kept."
 		}
-		if rec.Message != "" {
+		if rec.Message == migrationWarning {
+			a.Message = rec.Message
+		} else if rec.Message != "" {
 			a.State, a.Message, a.URL = "error", rec.Message, ""
 		}
 		if a.State == Running {

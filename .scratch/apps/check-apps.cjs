@@ -27,6 +27,6 @@ for (const id of fs.readdirSync('[STORE]/apps')) {
     assert.ok(!s.network && !s.devices);
   }
 }
-assert.deepEqual(available.sort(), ['audiobooks', 'drive', 'home', 'monitor', 'music', 'news', 'notes', 'photos', 'recipes', 'tv']);
+assert.deepEqual(available.sort(), ['audiobooks', 'docs', 'drive', 'home', 'monitor', 'music', 'news', 'notes', 'pdf', 'photos', 'recipes', 'tv']);
 process.env.JENER_UI_FIXTURE = 'apps';
 require('../setup/check-welcome-browser.cjs');

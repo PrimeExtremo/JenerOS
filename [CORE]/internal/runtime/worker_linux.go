@@ -116,6 +116,8 @@ func (w *worker) apply() (err error) {
 			rec = record{Manifest: m, Pool: pool, Secrets: map[string]string{}, Hosts: map[string]string{}}
 		} else if r.Pool != "" && r.Pool != rec.Pool {
 			return errors.New("Reinstall on the same storage to use the files you kept.")
+		} else if err := pinImages(w.p, &rec); err != nil {
+			return err
 		}
 		changing = true
 		if err := w.install(ctx, &rec); err != nil {
@@ -134,10 +136,10 @@ func (w *worker) apply() (err error) {
 				return err
 			}
 			changing = true
-			if err := w.start(ctx, rec); err != nil {
+			if err := w.restoreApp(ctx, &rec, true); err != nil {
 				return err
 			}
-			rec.State, rec.Message = "installed", ""
+			rec.State = "installed"
 			if err := saveRecord(w.p, rec); err != nil {
 				return err
 			}
@@ -168,6 +170,24 @@ func (w *worker) apply() (err error) {
 		return err
 	}
 	return w.progress("done", 100, "Your app change is complete.")
+}
+
+// pinImages moves a saved install to the catalog's digest for the same tag. Other
+// saved choices stay: a different app version could change the kept files.
+func pinImages(p Paths, rec *record) error {
+	c, err := catalog.Load(p.Catalog)
+	if err != nil {
+		return err
+	}
+	m, _ := c.Get(rec.Manifest.ID)
+	for i, saved := range rec.Manifest.Services {
+		for _, s := range m.Services {
+			if s.Name == saved.Name && strings.HasPrefix(s.Image, saved.Image+"@sha256:") {
+				rec.Manifest.Services[i].Image = s.Image
+			}
+		}
+	}
+	return nil
 }
 
 func (w *worker) install(ctx context.Context, rec *record) error {
@@ -280,10 +300,14 @@ func (w *worker) install(ctx context.Context, rec *record) error {
 		if !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(image.Fingerprint) {
 			return errors.New("The downloaded app image could not be identified.")
 		}
+		syncDisks() // The engine reuses this download, so it must survive a power cut whole.
 		if err := w.progress("creating", 10+i*60/len(m.Services), "Preparing "+s.Name+"."); err != nil {
 			return err
 		}
-		config := map[string]string{"boot.autostart": "false", "boot.autorestart": "true", "security.privileged": "false", "user.jeneros.app": m.ID}
+		// Each app gets its own user range, so a break-out from one container
+		// has no rights over another, and a fork bomb cannot exhaust the box.
+		// The memory cap keeps room for the dashboard if one container runs away.
+		config := map[string]string{"boot.autostart": "false", "boot.autorestart": "true", "security.privileged": "false", "security.idmap.isolated": "true", "limits.processes": "4096", "limits.memory": "75%", "user.jeneros.app": m.ID}
 		for key, value := range s.Env {
 			for name, secret := range rec.Secrets {
 				value = strings.ReplaceAll(value, "${secret."+name+"}", secret)
@@ -314,6 +338,9 @@ func (w *worker) install(ctx context.Context, rec *record) error {
 			return err
 		}
 	}
+	// The engine does not flush the app's files itself. Without this, a power cut
+	// soon after an install leaves an "installed" app with cut-off programs.
+	syncDisks()
 	// Full creation is durable before Start. Retrying Start after a health failure
 	// is safe and never generates a new database password.
 	rec.State = "installed"
@@ -322,6 +349,8 @@ func (w *worker) install(ctx context.Context, rec *record) error {
 	}
 	return w.start(ctx, *rec)
 }
+
+var syncDisks = syscall.Sync // replaced in tests
 
 func (w *worker) start(ctx context.Context, rec record) error {
 	if !rec.OwnProject || !rec.OwnNetwork {
@@ -413,6 +442,19 @@ func (w *worker) stop(ctx context.Context, rec record) error {
 	return nil
 }
 
+// ownedByApp finds objects made just before a power cut, when the record had not
+// saved ownership yet. Only the exact description install writes counts.
+func (w *worker) ownedByApp(ctx context.Context, path, id string) (bool, error) {
+	var object struct {
+		Description string `json:"description"`
+	}
+	err := w.c.call(ctx, "GET", path, nil, &object)
+	if missing(err) {
+		return false, nil
+	}
+	return err == nil && object.Description == "JenerOS app "+id, err
+}
+
 func (w *worker) uninstall(ctx context.Context, rec record, erase bool) error {
 	rec.State = "removing"
 	if err := saveRecord(w.p, rec); err != nil {
@@ -420,6 +462,18 @@ func (w *worker) uninstall(ctx context.Context, rec record, erase bool) error {
 	}
 	if err := w.progress("removing", 20, "Stopping your app. Your files will be kept unless you chose to delete them."); err != nil {
 		return err
+	}
+	for path, own := range map[string]*bool{
+		"/1.0/projects/" + project(rec.Manifest.ID): &rec.OwnProject,
+		"/1.0/networks/ja-" + rec.Manifest.ID:       &rec.OwnNetwork,
+	} {
+		if !*own {
+			found, err := w.ownedByApp(ctx, path, rec.Manifest.ID)
+			if err != nil {
+				return err
+			}
+			*own = found
+		}
 	}
 	if err := w.stop(ctx, rec); err != nil {
 		return err

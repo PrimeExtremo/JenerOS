@@ -1,0 +1,86 @@
+{
+  "manifest": 1,
+  "id": "docs",
+  "name": "Documents",
+  "upstream": "Paperless-ngx",
+  "developer": "Paperless-ngx team",
+  "version": "0.1.0",
+  "added": "2026-11-14",
+  "category": "files",
+  "icon": "docs",
+  "tagline": "Scan your paper and find any document in seconds.",
+  "description": "Documents turns scans and PDFs into a searchable archive. It reads the text in each page, so you can find a bill or letter by typing a few words. Drop files into the app inbox folder on your selected storage and they are filed for you. It is built on Paperless-ngx, a free and open-source document manager.",
+  "whatsNew": "Installs on your box with saved files, live status and start and stop controls. Finish account setup when you first open the app.",
+  "arch": [
+    "amd64",
+    "arm64"
+  ],
+  "requirements": {
+    "memoryMB": 2048,
+    "diskGB": 10
+  },
+  "services": [
+    {
+      "name": "broker",
+      "image": "docker.io/library/redis:8.8.4@sha256:20ffc84326887d4d951e0d173c790f105a2daa836d1610ca126cbae27d617894",
+      "env": {},
+      "mounts": [
+        {
+          "pool": "broker",
+          "path": "/data"
+        }
+      ],
+      "health": {
+        "port": 6379,
+        "path": ""
+      }
+    },
+    {
+      "name": "server",
+      "image": "ghcr.io/paperless-ngx/paperless-ngx:3.4.2@sha256:d704e84f88300eb6ab001ab15720a2330ff99169cf9f94d6b8fcc44b63a84c84",
+      "env": {
+        "PAPERLESS_REDIS": "redis://${service.broker.host}:6379",
+        "PAPERLESS_SECRET_KEY": "${secret.key}",
+        "PAPERLESS_TIME_ZONE": "UTC"
+      },
+      "mounts": [
+        {
+          "pool": "data",
+          "path": "/usr/src/paperless/data"
+        },
+        {
+          "pool": "media",
+          "path": "/usr/src/paperless/media"
+        },
+        {
+          "pool": "inbox",
+          "path": "/usr/src/paperless/consume"
+        },
+        {
+          "pool": "export",
+          "path": "/usr/src/paperless/export"
+        }
+      ],
+      "health": {
+        "port": 8000,
+        "path": "/"
+      }
+    }
+  ],
+  "web": {
+    "service": "server",
+    "port": 8000,
+    "host": 8000
+  },
+  "auth": {
+    "type": "none"
+  },
+  "backup": {
+    "pools": [
+      "data",
+      "media"
+    ],
+    "services": []
+  },
+  "available": true
+}

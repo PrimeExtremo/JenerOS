@@ -1,0 +1,56 @@
+{
+  "manifest": 1,
+  "id": "flows",
+  "name": "Automations",
+  "upstream": "Node-RED",
+  "developer": "OpenJS Foundation",
+  "version": "0.1.0",
+  "added": "2026-11-14",
+  "category": "home",
+  "icon": "flows",
+  "tagline": "Connect devices and services with drag-and-drop flows.",
+  "description": "Automations lets you wire devices, apps and online services together by dragging blocks onto a canvas. It pairs well with the Home app for routines that go beyond simple rules. It is built on Node-RED, a free and open-source automation tool.",
+  "whatsNew": "Coming soon. Automations can control your home, so it needs an owner password before it can be installed safely.",
+  "arch": [
+    "amd64",
+    "arm64"
+  ],
+  "requirements": {
+    "memoryMB": 512,
+    "diskGB": 2
+  },
+  "services": [
+    {
+      "name": "server",
+      "image": "docker.io/nodered/node-red:5.0.9",
+      "env": {
+        "TZ": "UTC"
+      },
+      "mounts": [
+        {
+          "pool": "data",
+          "path": "/data"
+        }
+      ],
+      "health": {
+        "port": 1880,
+        "path": "/"
+      }
+    }
+  ],
+  "web": {
+    "service": "server",
+    "port": 1880,
+    "host": 1880
+  },
+  "auth": {
+    "type": "none"
+  },
+  "backup": {
+    "pools": [
+      "data"
+    ],
+    "services": []
+  },
+  "available": false
+}

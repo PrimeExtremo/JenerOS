@@ -7,7 +7,7 @@
   "version": "0.1.0",
   "added": "2026-11-14",
   "category": "tools",
-  "icon": "apps",
+  "icon": "news",
   "tagline": "All your news feeds in one quiet place.",
   "description": "News gathers articles from the sites and blogs you follow into one reading list, with no ads and no tracking. It checks for new articles twice an hour. It is built on FreshRSS, a free and open-source feed reader.",
   "whatsNew": "Installs on your box with saved files, live status and start and stop controls. Finish account setup when you first open the app.",
@@ -22,7 +22,7 @@
   "services": [
     {
       "name": "server",
-      "image": "docker.io/freshrss/freshrss:1.30.4",
+      "image": "docker.io/freshrss/freshrss:1.30.4@sha256:af44385229541bee24aa9148d0ff8f3b40e095373c63a2c0f74e09a27d3c59df",
       "env": {
         "TZ": "UTC",
         "CRON_MIN": "1,31"

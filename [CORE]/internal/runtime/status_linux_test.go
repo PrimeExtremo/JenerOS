@@ -3,10 +3,72 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/PrimeExtremo/JenerOS/core/internal/catalog"
 )
+
+// At boot, one app that never becomes ready must not hold up the others.
+func TestRestoreAllDoesNotWaitForABrokenApp(t *testing.T) {
+	p := testPaths(t)
+	if err := safeDir(p.Private, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cat, err := catalog.Load(p.Catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Folder order puts the broken app first.
+	for _, id := range []string{"music", "news", "notes"} {
+		m, _ := cat.Get(id)
+		rec := testRecord(t, p)
+		rec.Manifest, rec.Hosts = m, map[string]string{}
+		for _, s := range m.Services {
+			rec.Hosts[s.Name] = id
+		}
+		if id == "news" {
+			rec.State = "removed"
+		}
+		if err := saveRecord(p, rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := fakeClient(t, func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimPrefix(r.URL.Query().Get("project"), "jener-")
+		json.NewEncoder(w).Encode(map[string]any{"type": "sync", "metadata": map[string]any{
+			"status": "Running", "config": map[string]string{"user.jeneros.app": id, "security.idmap.isolated": "true", "limits.processes": "4096"},
+		}})
+	})
+	ready := make(chan struct{})
+	w := worker{p: p, c: c, health: func(_ context.Context, host string, _ catalog.Health) error {
+		if host == "notes" {
+			close(ready)
+			return nil
+		}
+		select {
+		case <-ready:
+			return errors.New("not ready")
+		case <-time.After(10 * time.Second):
+			t.Error("the broken app held up the next one")
+			return errors.New("not ready")
+		}
+	}}
+	if err := w.restoreAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	good, _ := readRecord(p, "notes")
+	bad, _ := readRecord(p, "music")
+	if good.Message != "" || bad.Message == "" {
+		t.Fatalf("wrong result saved: %q %q", good.Message, bad.Message)
+	}
+	if w.snap.Progress.App != "music" || w.snap.Progress.Stage != "failed" {
+		t.Fatalf("failure hidden: %+v", w.snap.Progress)
+	}
+}
 
 func TestAppReadingsAndDurableHealthFailure(t *testing.T) {
 	p := testPaths(t)

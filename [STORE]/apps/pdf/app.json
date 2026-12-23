@@ -1,0 +1,54 @@
+{
+  "manifest": 1,
+  "id": "pdf",
+  "name": "PDF Tools",
+  "upstream": "Stirling-PDF",
+  "developer": "Stirling Tools",
+  "version": "0.1.0",
+  "added": "2026-11-14",
+  "category": "tools",
+  "icon": "pdf",
+  "tagline": "Merge, split, sign and convert PDFs on your own box.",
+  "description": "PDF Tools merges, splits, rotates, signs and converts PDF files. Your documents stay on your box and are never sent to an outside service. It is built on Stirling-PDF, a free and open-source PDF toolkit.",
+  "whatsNew": "Installs on your box with saved files, live status and start and stop controls. Finish account setup when you first open the app.",
+  "arch": [
+    "amd64",
+    "arm64"
+  ],
+  "requirements": {
+    "memoryMB": 2048,
+    "diskGB": 4
+  },
+  "services": [
+    {
+      "name": "server",
+      "image": "docker.io/stirlingtools/stirling-pdf:3.3.0@sha256:ed7b1775c6706b5e5ea24fa6155f078eff1027bd35a17d21834e4407036025e6",
+      "env": {},
+      "mounts": [
+        {
+          "pool": "config",
+          "path": "/configs"
+        }
+      ],
+      "health": {
+        "port": 8080,
+        "path": ""
+      }
+    }
+  ],
+  "web": {
+    "service": "server",
+    "port": 8080,
+    "host": 8083
+  },
+  "auth": {
+    "type": "none"
+  },
+  "backup": {
+    "pools": [
+      "config"
+    ],
+    "services": []
+  },
+  "available": true
+}

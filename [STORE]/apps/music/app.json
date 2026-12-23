@@ -7,7 +7,7 @@
   "version": "0.1.0",
   "added": "2026-11-14",
   "category": "media",
-  "icon": "apps",
+  "icon": "music",
   "tagline": "Your music collection, streamed to every device.",
   "description": "Music turns your song files into a library with albums, artists and playlists, then streams it to phones, computers and speakers. Put your music in the app music folder on your selected storage. It is built on Navidrome, a free and open-source music server that works with many player apps.",
   "whatsNew": "Installs on your box with saved files, live status and start and stop controls. Finish account setup when you first open the app.",
@@ -22,7 +22,7 @@
   "services": [
     {
       "name": "server",
-      "image": "docker.io/deluan/navidrome:0.64.2",
+      "image": "docker.io/deluan/navidrome:0.64.2@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
       "env": {},
       "mounts": [
         {

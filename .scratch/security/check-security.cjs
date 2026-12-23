@@ -8,7 +8,7 @@ const osRoot = '[OS]/mkosi.extra/usr/lib/';
 const units = osRoot + 'systemd/system/';
 const firewall = read(osRoot + 'jeneros/firewall.nft');
 assert.match(firewall, /hook input priority filter; policy drop/);
-assert.doesNotMatch(firewall, /flush ruleset|hook forward|5355/);
+assert.doesNotMatch(firewall, /flush ruleset|5355/);
 for (const rule of ['ct state established,related accept', 'ct state invalid drop', 'iifname "lo" accept', 'tcp dport { 80, 443 } accept', 'udp dport 5353 accept', 'udp dport 68 accept', 'udp dport 546 accept', 'tcp dport 22 ct state new limit rate 6/minute accept']) assert.ok(firewall.includes(rule), rule);
 assert.match(firewall, /iifname \{ "incusbr\*", "ja-\*" \} udp dport \{ 53, 67 \} accept/);
 assert.match(read(osRoot + 'systemd/resolved.conf.d/jeneros.conf'), /LLMNR=no\nMulticastDNS=no/);
@@ -26,10 +26,31 @@ const build = read('[OS]/build.sh');
 assert.match(read('[OS]/mkosi.conf'), /^\s+gpgv$/m);
 for (const text of ['SIGNING_HOME="$HOME/.jeneros-signing"', 'import-pubring.gpg', '--detach-sign --output "$UPDATES_DIR/SHA256SUMS.gpg"', 'gpgv --homedir', 'PermitRootLogin prohibit-password']) assert.ok(build.includes(text), text);
 assert.doesNotMatch(build, /quick-generate-key|--passphrase/);
+assert.match(firewall, /iifname \{ "incusbr\*", "ja-\*" \} tcp dport \{ 22, 80, 443 \} drop/);
+assert.ok(firewall.indexOf('tcp dport { 22, 80, 443 } drop') < firewall.indexOf('ct state established,related accept'), 'apps are refused before anything is accepted');
+// Check the whole ordered chain so an early accept cannot bypass isolation.
+const forward = firewall.replace(/#.*$/gm, '').match(/chain forward\s*\{([^]*?)^\s*\}/m);
+assert.ok(forward, 'missing forward chain');
+assert.deepEqual(forward[1].split('\n').map(line => line.trim()).filter(Boolean), [
+  'type filter hook forward priority filter; policy accept;',
+  'iifname { "incusbr*", "ja-*" } oifname { "incusbr*", "ja-*" } drop',
+  'ct state established,related accept',
+  'iifname { "ja-home", "ja-monitor" } accept',
+  'iifname "ja-*" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 224.0.0.0/4 } drop',
+  'iifname "ja-*" ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } drop',
+], 'keep cross-app isolation ahead of replies and LAN exceptions');
+assert.match(read('[OS]/mkosi.extra/usr/lib/modprobe.d/jeneros-bridge.conf'), /^install br_netfilter \/bin\/false$/m);
+const published = firewall.match(/tcp dport \{ (2283[\d, ]*) \} accept/)[1].split(', ').map(Number);
+const available = [];
 for (const id of fs.readdirSync('[STORE]/apps')) {
   const manifest = JSON.parse(read(path.join('[STORE]/apps', id, 'app.json')));
-  if (manifest.available) assert.ok(firewall.includes(String(manifest.web.host)), id + ': published app port must remain reachable');
+  if (manifest.available) available.push(manifest.web.host);
 }
+// Exact match both ways: no blocked app, and no open port without an app.
+assert.deepEqual([...published].sort((a, b) => a - b), available.sort((a, b) => a - b), 'firewall app ports must equal the catalog');
+// Node-RED opens without any login and can run code, so it stays unavailable
+// until JenerOS can give it an owner password.
+assert.equal(JSON.parse(read('[STORE]/apps/flows/app.json')).available, false, 'flows needs a login first');
 assert.ok(build.indexOf('signing preflight') < build.indexOf('echo "==> image"'));
 const daemon = read(units + 'jenerd.service');
 assert.match(daemon, /-addr :80 -tls-addr :443/);
@@ -61,3 +82,8 @@ const bash = process.platform === 'win32' ? 'C:/Program Files/Git/usr/bin/bash.e
 execFileSync(bash, ['-n', '[OS]/build.sh']);
 execFileSync(bash, ['-n', '[OS]/mkosi.postinst.chroot']);
 console.log('Security source/config guards and build shell syntax passed. Live OS checks remain in VM-CHECKS.md.');
+
+// Root helpers must be able to remove the request that started them. Without
+// CAP_DAC_OVERRIDE the path unit repeats until systemd turns it off.
+for (const unit of ['apps', 'rollback', 'setup-apply', 'ssh', 'storage-create', 'update', 'update-check'])
+  assert.match(read(`[OS]/mkosi.extra/usr/lib/systemd/system/jeneros-${unit}.service.d/hardening.conf`), /^CapabilityBoundingSet=.*\bCAP_DAC_OVERRIDE\b/m, unit);

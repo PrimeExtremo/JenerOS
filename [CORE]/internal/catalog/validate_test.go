@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -22,7 +23,7 @@ func TestRuntimeManifests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"audiobooks", "drive", "home", "monitor", "music", "news", "notes", "photos", "recipes", "tv"}
+	want := []string{"audiobooks", "docs", "drive", "home", "monitor", "music", "news", "notes", "pdf", "photos", "recipes", "tv"}
 	var got []string
 	ports := map[int]bool{}
 	for _, m := range c.Apps() {
@@ -32,6 +33,12 @@ func TestRuntimeManifests(t *testing.T) {
 		got = append(got, m.ID)
 		if err := ValidateRuntime(m); err != nil {
 			t.Errorf("%s: %v", m.ID, err)
+		}
+		// A tag can be moved to other content later; the digest cannot.
+		for _, s := range m.Services {
+			if !strings.Contains(s.Image, "@sha256:") {
+				t.Errorf("%s: %s is not pinned to a digest", m.ID, s.Name)
+			}
 		}
 		if ports[m.Web.Host] {
 			t.Fatal("duplicate LAN ports")

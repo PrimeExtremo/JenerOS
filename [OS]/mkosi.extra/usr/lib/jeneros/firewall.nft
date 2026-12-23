@@ -8,6 +8,9 @@ table inet jeneros {
     chain input {
         type filter hook input priority filter; policy drop;
 
+        # Apps may use each other's published ports below, never the dashboard or
+        # SSH. First, so a reload also cuts connections that are already open.
+        iifname { "incusbr*", "ja-*" } tcp dport { 22, 80, 443 } drop
         ct state established,related accept
         ct state invalid drop
         iifname "lo" accept
@@ -26,8 +29,23 @@ table inet jeneros {
         # Dashboard (HTTP, HTTPS), .local name (mDNS), SSH only answers when the owner turned it on.
         tcp dport { 80, 443 } accept
         # Pinned catalog web ports; listeners exist only for installed apps.
-        tcp dport { 2283, 3001, 4533, 5230, 8081, 8082, 8096, 8123, 9000, 13378 } accept
+        tcp dport { 2283, 3001, 4533, 5230, 8000, 8081, 8082, 8083, 8096, 8123, 9000, 13378 } accept
         udp dport 5353 accept
         tcp dport 22 ct state new limit rate 6/minute accept
+    }
+
+    # One app's private network (its database, for example) is closed to other
+    # apps. A drop here wins over accept rules in Incus's own tables.
+    # Traffic inside one app never gets here: it stays on its own bridge, and
+    # modprobe.d/jeneros-bridge.conf keeps bridged frames out of this chain.
+    chain forward {
+        type filter hook forward priority filter; policy accept;
+        iifname { "incusbr*", "ja-*" } oifname { "incusbr*", "ja-*" } drop
+        ct state established,related accept
+        # Home Assistant controls local devices by address.
+        # Uptime Kuma checks local devices and services.
+        iifname { "ja-home", "ja-monitor" } accept
+        iifname "ja-*" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 224.0.0.0/4 } drop
+        iifname "ja-*" ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } drop
     }
 }
