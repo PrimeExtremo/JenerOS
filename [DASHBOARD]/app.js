@@ -457,10 +457,12 @@ async function renderUpdate() {
     setUpdate(rollback.pending ? 'Starting the other installed version. Your box will restart.' : st === 'rebooting' ? `Restarting into JenerOS ${v}…` : st === 'installing' ? `Installing JenerOS ${v}. Your box restarts by itself.` : 'Starting the update…');
   } else if (av.noRelease) {
     setUpdate("You're on the newest version. No updates have been published yet.");
+  } else if (av.reason === 'unverified') {
+    setUpdate("The update server answered, but its files couldn't be verified. Nothing was installed. Try again later.");
   } else if (av.error) {
     setUpdate("Can't reach the update server. Check that the box is online, then try again.");
   } else if (av.version) {
-    setUpdate(`JenerOS ${av.version} is ready to install.`, av.version);
+    setUpdate(st === 'failed' ? `The last try didn't finish. You're still on ${u.current}, and you can try JenerOS ${av.version} again.` : `JenerOS ${av.version} is ready to install.`, av.version);
   } else if (st === 'failed') {
     setUpdate(`The update to ${u.status.version || 'the new version'} didn't install. You're still on ${u.current}.`);
   } else if (av.rolledBack) {
