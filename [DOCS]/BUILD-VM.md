@@ -1,65 +1,51 @@
-# Build VM setup (one time)
+# Build JenerOS in a VM
 
-The JenerOS image is built inside a Debian 13 VM in VMware Workstation, reached from Windows over SSH.
-(WSL was dropped: it needs the Windows hypervisor, which slows VMware.)
+Use a Debian 13 x86-64 build VM and a separate VMware Workstation VM for testing. Keep both disks on a drive with room for large images. These steps follow the scripts. A full build and boot have not been tested here.
 
-| | |
-|---|---|
-| VM folder | `S:\[VMs]\[JENEROS-BUILD]` (`jeneros-build.vmx`, 80 GB growable disk) |
-| Specs | 4 vCPU, 8 GB RAM, UEFI, LSI Logic disk, NAT (vmxnet3) |
-| Installer | `S:\[ISOs]\debian-13.7.0-amd64-netinst.iso` (sha256 `a7ef94ac…e355`, verified 2026-10-07) |
-| SSH key for Claude | `C:\Users\jener\.ssh\jeneros_build` (public copy: `S:\[VMs]\[JENEROS-BUILD]\claude-key.pub`) |
-| SSH alias | `jeneros-build` in `C:\Users\jener\.ssh\config` |
+## Prepare the build VM
 
-## Install (Jener)
+Set up SSH so the host can reach the build VM as jeneros-build. The setup script expects a dedicated build account with passwordless sudo for package installation.
 
-1. VMware Workstation → File → Open → `S:\[VMs]\[JENEROS-BUILD]\jeneros-build.vmx` → Power on.
-2. Debian menu: **Install** (the text one).
-3. Language / location / keyboard: your choice.
-4. Hostname: `jeneros-build`. Domain: leave empty.
-5. **Root password: leave EMPTY** (press Enter twice). This makes your user an admin through `sudo`.
-6. Your full name, username, password: your choice. Keep the password to yourself.
-7. Partitioning: **Guided – use entire disk** → the only disk → **All files in one partition** → Finish → Yes.
-8. Package mirror: your country → `deb.debian.org` → no proxy.
-9. Software selection: **untick** "Debian desktop environment" and "GNOME". **Tick** "SSH server" and "standard system utilities".
-10. Finish → Continue. If the installer menu comes back after reboot: VM → Removable Devices → CD/DVD → Disconnect, then restart the VM.
-11. Log in on the VM console and run `ip -br a` — note the `192.168.x.x` address.
+From the repo root in Git Bash, run the following. **Sync replaces the entire jeneros checkout in the VM.** Save local edits and build files first.
 
-## Give Claude access (Jener, in normal PowerShell on Windows)
+    bash './[OS]/sync-to-vm.sh'
+    ssh jeneros-build
 
-Replace `USER` and `IP`. You'll type your Linux password twice (once for SSH, once for sudo):
+In the VM, start from the login directory. Run setup once to install mkosi, Go, qemu-utils, rsync, curl and librsvg2-bin.
 
-```powershell
-Get-Content -LiteralPath 'S:\[VMs]\[JENEROS-BUILD]\claude-key.pub' | ssh USER@IP "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
-```
-```powershell
-ssh -t USER@IP "echo 'USER ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/90-jeneros-build"
-```
+    cd jeneros
+    './[OS]/setup-build-vm.sh'
+    './[OS]/build.sh'
 
-The second command lets the build scripts install packages without asking for a password (this VM only builds JenerOS).
+The default version comes from mkosi.conf. Repeat sync and build after source changes. Development images skip owner setup, so a fresh one has no account to sign in with; use a release build to test the signed-in dashboard. They also use console autologin and can copy the build account's authorized keys for root SSH. Keep them on an isolated test network.
 
-(Windows PowerShell 5.1 strips inner double quotes — keep the single quotes inside.)
+## Boot the test disk
 
-Then tell Claude the username and IP (not the password). Claude adds the `jeneros-build` SSH alias and takes over.
+Power off the test VM. Fetching replaces jeneros.vmdk, so use a fresh destination or back up the disk. In PowerShell at the repo root, choose a destination on your VM drive.
 
-## Current values (2026-10-07)
+    & '.\[OS]\fetch-vm.ps1' -BuildHost jeneros-build -Dest 'D:\VMs\JenerOS'
 
-| | |
-|---|---|
-| User | `jener` |
-| IP | `192.168.27.132` (VMware NAT DHCP; check `C:\ProgramData\VMware\vmnetdhcp.leases` if it changes) |
-| Sync repo → VM | `./[OS]/sync-to-vm.sh` (from Git Bash on Windows) |
-| Build | `ssh jeneros-build 'cd ~/jeneros && ./[OS]/build.sh'` |
+The script expects the default jeneros-out directory and adds jeneros.vmx if missing. Open that file in VMware Workstation.
+
+## Try an update
+
+Before building the initial disk, set UPDATE_URL to the build VM's reachable HTTP address on port 8000 with a trailing slash. The default address is network specific. With that disk running, build a higher VERSION in the same checkout. For example, if the disk runs 0.3.0, run these commands in the build VM.
+
+    VERSION=0.3.1 NO_VMDK=1 './[OS]/build.sh'
+    './[OS]/serve-updates.sh'
+
+Leave the server running while you check for and apply the update in the dashboard. It uses Python 3 to serve jeneros-updates. Development updates are unsigned.
+
+## Test release setup
+
+Release builds need GPG, gpgv and a preconfigured .jeneros-signing directory with the secret key, its full 40-digit hexadecimal fingerprint in signing-key and the trusted-keys.gpg keyring.
+
+    RELEASE=1 VERSION=0.3.0 './[OS]/build.sh'
+
+Keep TEST_SSH unset for a normal release. Fetch the new disk into a fresh destination to test owner setup. The build also writes a compressed image and signed checksums under jeneros-release in a version folder. It does not publish them.
 
 ## Test first-boot setup with a phone
 
-On the **JenerOS test VM**, open VMware's **VM settings > Network Adapter**
-and choose **Bridged**, with **Connected** and **Connect at power on** checked.
-Bridge to the PC's active home-network adapter if Automatic picks the wrong one.
-The build VM can keep using NAT.
+Phones cannot reach VMware NAT addresses. In the test VM's settings, set Network Adapter to **Bridged** and tick **Connected** and **Connect at power on**. If Automatic picks the wrong adapter, choose the one your home network uses. The build VM can stay on NAT.
 
-VMware NAT addresses (such as `192.168.27.137`) are unreachable from phones.
-mDNS cannot make NAT reachable. Bridged gives the test box an address on your
-home LAN. Put the phone on the same Wi-Fi/network, avoiding guest isolation.
-Scan the IP QR, then also try `http://jeneros.local` (or the box's chosen name).
-If no address appears, connect the VM's adapter and check the router's DHCP.
+Put the phone on the same Wi-Fi (guest networks often block this) and scan the QR code. Then try `https://jeneros.local`.

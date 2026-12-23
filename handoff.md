@@ -29,6 +29,8 @@ Company socials planned as **@jener_inc**. Jener's personal accounts are NOT cha
 
 ## 3. Current state (latest continuation: 2026-10-31)
 
+December 22, 2026. Boot restore and Start now check older app safety settings. See AI-UPDATES for storage limits and pending checks.
+
 **VM-CHECKS 5–8 (Claude, 2026-11-13):** the VMware test box runs 0.4.4, updated from 0.4.3 over A/B through the API. Stop/start/reboot, uninstall and reinstall keeping files, rollback, a Btrfs data pool, a missing data disk and the failure cases pass. One bug was fixed in source only: app restore could skip every app at boot (`status_linux.go`). Results are in `[DOCS]/AI-UPDATES.md`.
 
 **App Store polish (Codex, 2026-11-13):** App details, categories, My Apps, dock refraction and the responsive layout are serving on the VMware test box through the existing dashboard overlay. Chromium checks passed with local sample and mocked runtime data. See the latest AI-UPDATES entry.
@@ -135,6 +137,8 @@ Storage polish (Codex, 2026-10-08): unavailable disks and layouts are faded with
 8. After every change, append a short entry to `[DOCS]/AI-UPDATES.md` so the other AI knows.
 
 ## 6. Next steps (in order)
+
+Test the December 22 migration on a disposable Incus 7.0 box before release. Verify shared files, stopped apps and rollback.
 
 Next (2026-11-13): build 0.4.5 with the app-restore fix and confirm apps start over several boots. Jener reviews the dashboard on the box. Decide on the open findings in AI-UPDATES (pool `state` when the disk is missing, the 409 message, one-boot rollback).
 

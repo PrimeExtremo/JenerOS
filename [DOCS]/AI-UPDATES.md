@@ -1179,3 +1179,17 @@ Codex synced classic.html, store.js, store.css, home.css and glass-os.css to the
 - **Kept:** every CI fixture and its helpers, all other check scripts, the `.scratch` files that live docs, briefs or code comments point to (this log and `handoff.md` are the exception, see below), `handoff.md`, `AGENTS.md`, `CLAUDE.md`, `PRODUCT.md` and `.impeccable`.
 - Older entries here and in `handoff.md` still name removed paths. The files are in git history at `fcbef63`: `git checkout fcbef63 -- .scratch/trailer-blender` brings one folder back.
 - History was not rewritten, so clones are not smaller yet.
+
+## 2026-12-22 | Next PC version: apps, updates and dashboard
+
+- Apps installed by an older version get the newer isolation settings at the next boot or Start. Apps the owner stopped stay stopped, and a failed change is rolled back with a warning. Shared folders keep working; storage with an unknown layout is left alone.
+- Apps are separated from each other, from the dashboard and from other devices on the home network. Home and Monitor are the exceptions because they need to reach devices.
+- Every installable app is locked to an image digest, and a catalog test enforces it. Each new app container may use at most 75% of memory; apps installed earlier keep their old limit.
+- An install cut off by a power loss can be uninstalled and tried again. Reinstalling with kept files keeps the same app version.
+- An app counts as installed only after its files are safely on the disk, so a power cut right after an install no longer leaves a broken app. At startup up to three apps start at once, and one that never becomes ready does not hold up the rest.
+- The update health check gives up on a stuck dashboard instead of waiting forever. "Check now" cleans up after itself, so it can be used again and again.
+- Helper scripts in `[OS]` are executable in Git, so an image built from a fresh clone works. build.sh sets the mode and a check guards it.
+- Photos on the home screen says "Not installed" and opens the App Store, and Settings > Apps describes what works today.
+- Phone Settings shows all five sections, and long device names, empty Screenshots sections and the first-account note read better.
+- README now separates what works in the 0.4.2 download from what is built for the next version. BUILD-VM.md, ROADMAP.md and OS-PLAN.md are up to date.
+- Known gap: installed apps stay on the version they were installed with. There is no app update button yet.

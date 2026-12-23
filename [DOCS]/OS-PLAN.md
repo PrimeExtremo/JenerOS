@@ -1,6 +1,9 @@
-# OS plan (planning only, nothing built yet)
+# OS plan
 
-Product: **JenerOS** by **Jener, Inc.** — see §7.
+> The original plan, written before JenerOS was built. Kept for the reasoning behind it.
+> For what works today, see the [README](../README.md).
+
+Product: **JenerOS** by **JenerDev** — see §7.
 
 ## 1. What the others are built on (October 2026)
 

@@ -37,10 +37,23 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset="%5BDOCS%5D/screenshots/glass-store.webp"><img src="%5BDOCS%5D/screenshots/glass-store-light.webp" width="280" alt="App Store window with categories, a featured banner and popular apps"></picture>
 </p>
 
-<p align="center"><sub>The new JenerOS Glass dashboard. Early preview: widgets and apps show sample data. Screenshots follow your light or dark mode.</sub></p>
+<p align="center"><sub>The JenerOS Glass dashboard, shown with sample data. Screenshots follow your light or dark mode.</sub></p>
 
 > [!WARNING]
-> **Early preview.** JenerOS boots, shows a live dashboard, updates itself and rolls back bad updates. Most apps are still on the way. There is **no login yet**, so anyone on your home network can open the dashboard. Keep it off the internet, and don't trust it with your only copy of anything.
+> **Early preview.** Expect rough edges. Keep it off the internet, and don't trust it with your only copy of anything.
+
+## What works right now
+
+| | 0.4.2, the version you can download | Next version, still in development |
+|---|---|---|
+| Setup from your phone, owner account and login | Yes | Yes |
+| Live dashboard and storage pools | Yes | Yes, redesigned |
+| Updates that roll back if they fail | Yes | Yes |
+| Installing apps | **No**, the App Store is only a preview | Yes, 12 apps |
+| Encrypted dashboard (`https`) | No, plain `http` on your home network | Yes |
+| Update downloads | Checked by SHA-256 hash | Checked by hash and signature |
+
+The rest of this page describes the next version. It has no release date yet.
 
 ## What is it?
 
@@ -59,18 +72,18 @@ JenerOS is made by [JenerDev](https://jener.dev) and is free software.
     <td width="33%" valign="top"><b>Locked-down system</b><br>A read-only, tamper-checked core that can't drift or break over time.<br><sub>Works today</sub></td>
   </tr>
   <tr>
-    <td valign="top"><b>Photos</b><br>Back up every picture from every phone in the house.<br><sub>Coming soon · powered by Immich</sub></td>
-    <td valign="top"><b>Drive</b><br>Your files and folders, on all your devices.<br><sub>Coming soon · powered by Nextcloud</sub></td>
-    <td valign="top"><b>TV</b><br>Your movies and shows, streamed to any screen.<br><sub>Coming soon · powered by Jellyfin</sub></td>
+    <td valign="top"><b>Photos</b><br>Back up every picture from every phone in the house.<br><sub>Next version · powered by Immich</sub></td>
+    <td valign="top"><b>Drive</b><br>Your files and folders, on all your devices.<br><sub>Next version · powered by Nextcloud</sub></td>
+    <td valign="top"><b>TV</b><br>Your movies and shows, streamed to any screen.<br><sub>Next version · powered by Jellyfin</sub></td>
   </tr>
   <tr>
-    <td valign="top"><b>Home</b><br>Lights, plugs and sensors in one app.<br><sub>Coming soon · powered by Home Assistant</sub></td>
+    <td valign="top"><b>Home</b><br>Lights, plugs and sensors in one app.<br><sub>Next version · powered by Home Assistant</sub></td>
     <td valign="top"><b>Relay</b><br>Blocks ads and trackers for every device on your network.<br><sub>Coming soon · powered by AdGuard Home</sub></td>
-    <td valign="top"><b>App Store</b><br>Add more apps in one click.<br><sub>Catalog ready, installs coming soon</sub></td>
+    <td valign="top"><b>App Store</b><br>Add more apps in a few clicks: notes, music, recipes, documents and more.<br><sub>Next version · 12 apps</sub></td>
   </tr>
   <tr>
-    <td valign="top"><b>Storage</b><br>Pool your disks. Any Linux can still read them.<br><sub>Planned</sub></td>
-    <td valign="top"><b>Machines</b><br>Run virtual machines and containers.<br><sub>Planned</sub></td>
+    <td valign="top"><b>Storage</b><br>Pool your disks. Any Linux can still read them.<br><sub>Works today</sub></td>
+    <td valign="top"><b>Machines</b><br>Run your own virtual machines.<br><sub>Planned</sub></td>
     <td valign="top"><b>Router mode</b><br>Let the box run your whole home network.<br><sub>Planned, last on the list</sub></td>
   </tr>
 </table>
@@ -85,11 +98,12 @@ flowchart LR
     B --> C["Restart into slot B"]
     C --> D{"Health check<br>passes?"}
     D -->|Yes| E["Keep the new version"]
-    D -->|"No, 3 tries"| F["Go back to slot A<br>by itself"]
+    D -->|No| F["Go back to slot A<br>by itself"]
 ```
 
 - The box checks for new versions every few hours. Nothing installs until you say so.
 - The system files are read-only and checked against a fingerprint (dm-verity) on every read. If something changes them, the box notices.
+- Every update is checked against its SHA-256 hash. From the next version on, release updates must also carry the JenerOS signature.
 - Your settings and data live on a separate partition, so updates and rollbacks never touch them.
 
 ## Install
@@ -99,7 +113,7 @@ flowchart LR
 > [!CAUTION]
 > Installing **erases the whole drive** you flash. Pick it carefully.
 
-1. Download `jeneros_<version>.img.xz` from the [Releases page](https://github.com/PrimeExtremo/JenerOS/releases). If no release is listed yet, one is on the way.
+1. Download `jeneros_<version>.img.xz` from the [Releases page](https://github.com/PrimeExtremo/JenerOS/releases).
 2. Flash it onto the drive the PC will boot from. Any of these work:
    - [balenaEtcher](https://etcher.balena.io): pick the file, pick the drive, press Flash.
    - [Raspberry Pi Imager](https://www.raspberrypi.com/software/): choose **Use custom** and pick the file.
@@ -129,9 +143,20 @@ Create the VM with **UEFI firmware** (Secure Boot off), 2 CPUs and 4 GB of RAM. 
 
 ## First boot
 
-**Today:** when the box starts, its screen shows a line like `Dashboard: http://192.168.x.x`. Type that address into any phone or computer on the same Wi-Fi and you're in.
+1. When the box starts, its screen shows a QR code and a 6-digit code. Finish setup right there, or scan the QR code with a phone on the same Wi-Fi.
+2. Pick your owner name and password, name your box, and set the time zone.
+3. From then on, open the address on the screen and sign in. In 0.4.2 that is `http://jeneros.local`; from the next version on it is `https://jeneros.local`.
 
-**Coming soon: the setup wizard.** You'll set up your box on its own screen, or from your phone: scan the QR code on the screen and type the 6-digit code it shows. The wizard will help you create your owner account, name your box, set the time zone and choose your disks. Then it gets out of the way and never shows up again.
+With `https`, your browser will warn you the first time, because the box makes its own security certificate. The box's screen shows a fingerprint you can compare before you continue.
+
+## How apps are kept apart
+
+Apps arrive with the next version.
+
+- Each app runs in its own container on its own private network. Apps can't reach the dashboard or each other's databases.
+- Apps can use the internet, but they can't reach other devices in your home. Home and Monitor are the two exceptions, because talking to your devices is their job.
+- Every app is locked to one exact, checked download.
+- Most apps ask you to make an account the first time you open them. Do that right after installing.
 
 ## Build from source
 
@@ -161,18 +186,20 @@ More reading: [ARCHITECTURE.md](%5BDOCS%5D/ARCHITECTURE.md) · [STORAGE.md](%5BD
 - [x] Live dashboard
 - [x] Read-only, tamper-checked system with A/B updates
 - [x] Automatic rollback when an update fails
-- [ ] Setup wizard on screen and on your phone (QR + 6-digit code)
-- [ ] Owner account and login
-- [ ] Storage pools that any Linux can still read
-- [ ] One-click apps: Photos, Drive, TV, Home, Relay
+- [x] Setup wizard on screen and on your phone (QR + 6-digit code)
+- [x] Owner account and login
+- [x] Storage pools that any Linux can still read
+- [ ] App Store with Photos, Drive, TV, Home and eight more (built, coming in the next version)
+- [ ] Relay, the ad blocker for your whole network
+- [ ] App updates from the dashboard
 - [ ] One login for every app
 - [ ] `.iso` installer
 - [ ] Raspberry Pi 5 image
-- [ ] Virtual machines and containers
+- [ ] Virtual machines
 - [ ] Reach your box safely from anywhere
 - [ ] Router mode
 - [ ] TV and phone apps
-- [ ] Signed updates
+- [ ] Signed updates (built, coming in the next version)
 
 The full plan lives in [ROADMAP.md](%5BDOCS%5D/ROADMAP.md).
 
