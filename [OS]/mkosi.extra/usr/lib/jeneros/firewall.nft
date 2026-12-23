@@ -42,6 +42,9 @@ table inet jeneros {
         type filter hook forward priority filter; policy accept;
         iifname { "incusbr*", "ja-*" } oifname { "incusbr*", "ja-*" } drop
         ct state established,related accept
+        # Published app ports go through a proxy on the box, so nothing outside needs
+        # a direct way in. Without this, a device that adds a route reaches databases.
+        oifname { "incusbr*", "ja-*" } drop
         # Home Assistant controls local devices by address.
         # Uptime Kuma checks local devices and services.
         iifname { "ja-home", "ja-monitor" } accept

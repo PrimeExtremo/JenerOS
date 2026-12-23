@@ -35,6 +35,7 @@ assert.deepEqual(forward[1].split('\n').map(line => line.trim()).filter(Boolean)
   'type filter hook forward priority filter; policy accept;',
   'iifname { "incusbr*", "ja-*" } oifname { "incusbr*", "ja-*" } drop',
   'ct state established,related accept',
+  'oifname { "incusbr*", "ja-*" } drop',
   'iifname { "ja-home", "ja-monitor" } accept',
   'iifname "ja-*" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 224.0.0.0/4 } drop',
   'iifname "ja-*" ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } drop',
