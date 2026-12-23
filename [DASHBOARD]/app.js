@@ -192,6 +192,7 @@ function renderNetwork(s) {
   const networks = Array.isArray(s.network) ? s.network : [];
   const selected = networks.find(n => n.addresses?.includes(s.addresses?.[0])) || networks[0];
   const name = selected?.name || '';
+  const label = n => DesktopMetrics.connection(n, networks.map(x => x.name));
   if (name !== graphInterface) { graphSamples = []; graphInterface = name; }
   const rates = name ? DesktopMetrics.network(previousSystem, s, name) : null;
   const shift = !!rates && graphSamples.length >= 48;
@@ -207,12 +208,12 @@ function renderNetwork(s) {
   const rate = bytes => bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB/s` : `${(bytes / 1000).toFixed(1)} KB/s`;
   $('downloadRate').textContent = rates ? rate(rates.down) : '—';
   $('uploadRate').textContent = rates ? rate(rates.up) : '—';
-  $('networkName').textContent = name || 'LAN';
+  $('networkName').textContent = name ? label(name) : 'LAN';
   $('graphScale').textContent = rates ? rate(scale) : 'KB/s';
   $('networkNote').textContent = demo ? 'Sample traffic · 5-second readings' : rates ? 'Live traffic · last 4 minutes' : name ? 'Waiting for the next reading' : 'Traffic readings unavailable';
-  $('graphTitle').textContent = rates ? `${demo ? 'Sample' : 'Live'} traffic on ${name}: download ${rate(rates.down)}, upload ${rate(rates.up)}` : 'Network traffic readings unavailable';
+  $('graphTitle').textContent = rates ? `${demo ? 'Sample' : 'Live'} traffic on ${label(name)}: download ${rate(rates.down)}, upload ${rate(rates.up)}` : 'Network traffic readings unavailable';
   $('connectionRows').innerHTML = networks.length
-    ? networks.map(n => `<div class="connection-row"><strong>${esc(n.name)}</strong><p>Connected · ${esc((n.addresses || []).join(' · '))}</p></div>`).join('')
+    ? networks.map(n => `<div class="connection-row"><strong>${esc(label(n.name))}</strong><p>Connected · ${esc((n.addresses || []).join(' · '))}</p></div>`).join('')
     : `<div class="connection-row"><strong>Home network</strong><p>${esc((s.addresses || []).join(' · ') || 'No home address yet')}${s.addresses?.length ? ' · Connection details unavailable' : ''}</p></div>`;
 }
 function renderSystem(s) {
@@ -473,7 +474,7 @@ async function renderUpdate() {
   } else if (av.checked) {
     setUpdate(`You're up to date. Last checked ${new Date(av.checked).toLocaleString()}.`);
   } else {
-    setUpdate("You're on the newest version we know about.");
+    setUpdate("Your box hasn't checked for updates yet.");
   }
 }
 

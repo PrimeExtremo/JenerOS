@@ -32,6 +32,8 @@ assert.equal(metrics.cpu(first, { ...next, cpuCounters: { total: 3000, idle: 500
 assert.equal(metrics.network(first, next, 'eth0').down, 10000);
 assert.equal(metrics.network(first, next, 'eth0').up, 2000);
 assert.equal(metrics.network(first, next, 'wlan0'), null);
+assert.equal(metrics.connection('ens160'), 'Wired connection'); assert.equal(metrics.connection('wlp2s0', ['eth0', 'wlp2s0']), 'Wi-Fi');
+assert.equal(metrics.connection('eth1', ['eth0', 'eth1']), 'Wired connection (eth1)'); assert.equal(metrics.connection('bond0'), 'bond0');
 assert.equal(metrics.network(next, first, 'eth0'), null);
 assert.equal(metrics.network(first, { ...next, uptimeSec: 200 }, 'eth0'), null, 'long disconnect starts a fresh graph');
 assert.equal(metrics.network(first, { ...next, network: [{ name: 'eth0', rxBytes: 0, txBytes: 0 }] }, 'eth0'), null);
