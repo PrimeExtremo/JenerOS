@@ -149,7 +149,7 @@ func main() {
 		// dashboard could outlive an OS update. The files are small; skip caching.
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		if firstBoot != nil && (r.URL.Path == "/" || r.URL.Path == "/index.html") {
+		if firstBoot != nil && (r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/login" || r.URL.Path == "/login.html") {
 			done, err := firstBoot.Done()
 			if err != nil {
 				http.Error(w, "Could not read setup state.", 500)

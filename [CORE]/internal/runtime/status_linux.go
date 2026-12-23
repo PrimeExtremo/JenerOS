@@ -176,7 +176,7 @@ func (w *worker) refresh(ctx context.Context) error {
 				a.URL = "http://" + net.JoinHostPort(addresses[0], strconv.Itoa(a.Port))
 			}
 		} else if running > 0 {
-			a.State, a.Message = "error", "Only part of this app is running. Try Start or check its logs."
+			a.State, a.Message = "error", "Only part of this app is running. Try Stop, then Start."
 		}
 		if rec.State == "installing" || rec.State == "removing" {
 			a.State, a.Message = "error", "The install did not finish. Uninstall it before trying again. Your files will be kept."

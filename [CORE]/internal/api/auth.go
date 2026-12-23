@@ -24,7 +24,7 @@ func RegisterAuth(mux *http.ServeMux, m *auth.Manager) {
 		now := m.Now()
 		if allowed, wait := m.AllowLogin(ip, now); !allowed {
 			w.Header().Set("Retry-After", retrySeconds(wait))
-			writeError(w, 429, errors.New("Too many tries. Wait a few minutes, then try again."))
+			writeError(w, 429, errors.New("Too many tries. Wait "+waitText(wait)+", then try again."))
 			return
 		}
 		var c auth.Credentials
@@ -65,6 +65,15 @@ func RegisterAuth(mux *http.ServeMux, m *auth.Manager) {
 		m.Logout(w, r)
 		w.WriteHeader(http.StatusNoContent)
 	}))
+}
+
+// waitText rounds up, so nobody comes back a moment too early.
+func waitText(d time.Duration) string {
+	n := int((d + time.Minute - 1) / time.Minute)
+	if n <= 1 {
+		return "a minute"
+	}
+	return strconv.Itoa(n) + " minutes"
 }
 
 func retrySeconds(a time.Duration) string {

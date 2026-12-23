@@ -207,3 +207,21 @@ func TestSetupCodeGuessesAreLimited(t *testing.T) {
 		t.Fatalf("sixth guess: got %d (Retry-After %q), want 429", res.Code, res.Header().Get("Retry-After"))
 	}
 }
+
+func TestRightCodeIsNotLimited(t *testing.T) {
+	mux, _, req := setupFixture(t)
+	req.Username = "Not Allowed"
+	for i := 1; i <= 8; i++ {
+		if res := setupPost(t, mux, req, true); res.Code != http.StatusBadRequest {
+			t.Fatalf("correction %d: got %d, want 400: %s", i, res.Code, res.Body.String())
+		}
+	}
+}
+
+func TestWaitText(t *testing.T) {
+	for d, want := range map[time.Duration]string{0: "a minute", time.Minute: "a minute", 61 * time.Second: "2 minutes", 16 * time.Minute: "16 minutes"} {
+		if got := waitText(d); got != want {
+			t.Errorf("%v: %q", d, got)
+		}
+	}
+}

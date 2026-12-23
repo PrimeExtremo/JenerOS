@@ -199,8 +199,12 @@ func (w *worker) install(ctx context.Context, rec *record) error {
 	for _, arch := range m.Arch {
 		archOK = archOK || arch == goruntime.GOARCH
 	}
-	if !archOK || system.Read().MemTotalMB < m.Requirements.MemoryMB {
-		return errors.New("This box does not meet the app's memory or processor requirements.")
+	if !archOK {
+		return errors.New("This app does not support your box's processor.")
+	}
+	// A box sold with 4 GB reports a little less, because the hardware keeps some.
+	if have := system.Read().MemTotalMB; have < m.Requirements.MemoryMB*9/10 {
+		return fmt.Errorf("This app needs about %d MB of memory. Your box has %d MB.", m.Requirements.MemoryMB, have)
 	}
 	dir, err := dataDir(w.p, *rec)
 	if err != nil {

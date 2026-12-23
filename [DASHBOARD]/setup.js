@@ -328,6 +328,8 @@
     }
   }
   async function poll() {
+    // An answer asked for before Retry still describes the attempt before it.
+    const current = submitted;
     try {
       const res = await fetch('/api/setup/status', { cache: 'no-store' });
       if (res.status === 403) { await done(); return; }
@@ -335,7 +337,7 @@
       const status = await res.json();
       if (status.state === 'done') { await done(); return; }
       if (status.state === 'applying') { busy = true; step = 1; show(false); $('applyMessage').textContent = status.message || 'Keep your box switched on while we finish.'; }
-      if (status.state === 'failed' && busy) {
+      if (status.state === 'failed' && busy && current) {
         busy = false; submitted = false; step = 1; show();
         error(status.message || "Setup couldn't finish. Please try again.");
         $('password').value = ''; $('passwordConfirm').value = '';

@@ -32,10 +32,12 @@ function fixture(legacy = false) {
   assert.equal(f.element('loginPassword').value, ''); assert.equal(f.destination, undefined);
   assert.equal(f.element('loginPassword').attributes['aria-invalid'], 'true');
   f.element('loginForm').handlers.input(); assert.equal(f.element('loginError').hidden, true);
-  f.response = { status: 429, ok: false, headers: { get: () => '60' }, json: async () => ({ error: 'Wait a minute.' }) };
+  f.response = { status: 429, ok: false, headers: { get: () => '960' }, json: async () => ({ error: 'Wait 16 minutes.' }) };
   f.element('loginPassword').value = 'fake password'; await f.submit();
   const tries = f.requests.length; await f.submit(); assert.equal(f.requests.length, tries); assert.equal(f.element('signIn').disabled, true);
-  f.now = 62000; f.response = { status: 200, ok: true };
+  f.element('loginForm').handlers.input(); assert.equal(f.element('loginError').hidden, false, 'the wait stays readable');
+  f.now = 62000; f.element('loginPassword').value = 'fake password'; await f.submit(); assert.equal(f.requests.length, tries, 'no try before the real wait is over');
+  f.now = 962000; f.response = { status: 200, ok: true };
   f.location.search = '?next=' + encodeURIComponent('/#/files');
   f.element('loginPassword').value = 'fake password'; await f.submit(); assert.equal(f.destination, '/#/files');
   for (const path of ['https://evil.example', '//evil.example', '/\\evil.example', '/login', '/api/update', '/?next=https://evil.example']) {
