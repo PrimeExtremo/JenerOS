@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for JenerOS restart and shut down requests
+
+[Path]
+PathExists=/run/jeneros/power.request
+
+[Install]
+WantedBy=multi-user.target

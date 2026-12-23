@@ -91,6 +91,10 @@ func main() {
 	rt := runtime.NewIncus()
 	rt.Paths.Catalog = *storeDir
 	srv := api.New(cat, rt, update.DefaultPaths)
+	srv.StorageBusy = func() bool {
+		info, err := storage.Read(storage.DefaultPaths)
+		return err == nil && (info.Requested || info.Status.State == "working")
+	}
 	var identity *transport.Identity
 	if *tlsAddr != "" {
 		identity, err = transport.New(*tlsDir)

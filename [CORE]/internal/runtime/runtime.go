@@ -144,6 +144,9 @@ func (rt *Incus) Read() (Snapshot, error) {
 	return s, nil
 }
 
+// Active reports whether an app job is queued or running.
+func Active(stage string) bool { return active(stage) }
+
 func active(stage string) bool {
 	return stage != "" && stage != "done" && stage != "failed"
 }

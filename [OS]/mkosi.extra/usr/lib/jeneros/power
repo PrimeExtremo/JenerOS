@@ -1,0 +1,12 @@
+#!/bin/sh
+# Two fixed words only. The dashboard never supplies a shell command.
+set -eu
+REQUEST=/run/jeneros/power.request
+action=$(head -c 16 "$REQUEST") || action=
+# Remove it first. If that fails, stop here instead of restarting in a loop.
+rm -f "$REQUEST"
+case "$action" in
+    restart) exec systemctl reboot ;;
+    shutdown) exec systemctl poweroff ;;
+    *) echo 'Ignored an unknown power request.' >&2; exit 1 ;;
+esac

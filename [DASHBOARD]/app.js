@@ -401,6 +401,7 @@ $('sshToggle').addEventListener('change', async () => {
 // ---------- updates (polling logic by Codex) ----------
 let updateTimer, updateVersion, updateOnline = false, updateBusy = false;
 const rollback = JenerRollback.bind($('rollbackBtn'), message => { $('rollbackMessage').textContent = message; });
+const power = JenerPower.bind({ restart: $('powerRestart'), shutdown: $('powerShutdown') }, $('powerRecovery'), $('powerMessage'));
 
 function pollUpdate(delay) {
   clearTimeout(updateTimer);
@@ -428,6 +429,7 @@ async function renderUpdate() {
   } catch (error) {
     updateOnline = false;
     rollback.offline();
+    power.offline();
     // Only an operation already in progress can imply a restart.
     if (updateVersion && updateBusy) {
       setUpdate('Restarting into the new version. This page comes back by itself.');
@@ -442,6 +444,7 @@ async function renderUpdate() {
   updateOnline = true; boxOnline = true;
   if (demo && !systemOnline) renderPendingSystem();
   rollback.render(u);
+  power.render(u);
   $('checkBtn').disabled = false;
   if (updateVersion && u.current && updateVersion !== u.current) toast(`Now running JenerOS ${u.current}`);
   updateVersion = u.current;

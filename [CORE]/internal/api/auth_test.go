@@ -98,7 +98,7 @@ func TestProductionBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := update.Paths{OSRelease: filepath.Join(dir, "os-release"), StatusDir: dir,
-		Request: filepath.Join(dir, "update.request"), Check: filepath.Join(dir, "check.request"), Rollback: filepath.Join(dir, "rollback.request")}
+		Request: filepath.Join(dir, "update.request"), Check: filepath.Join(dir, "check.request"), Rollback: filepath.Join(dir, "rollback.request"), Power: filepath.Join(dir, "power.request")}
 	ssh := access.Paths{Request: filepath.Join(dir, "ssh.request"), Status: filepath.Join(dir, "ssh.json"), SetupDone: filepath.Join(dir, "done"), Helper: filepath.Join(dir, "helper"), DevKey: filepath.Join(dir, "dev-key")}
 	mux := http.NewServeMux()
 	New(cat, runtime.NewIncus(), p).Register(mux)
@@ -111,6 +111,7 @@ func TestProductionBoundary(t *testing.T) {
 	for _, peer := range []string{"192.168.1.20:99", "127.0.0.1:99", "[::1]:99"} {
 		for _, tc := range []struct{ method, path, body string }{
 			{"POST", "/api/update", ""}, {"POST", "/api/update/check", ""}, {"POST", "/api/update/rollback", ""},
+			{"POST", "/api/power/restart", ""}, {"POST", "/api/power/shutdown", ""},
 			{"POST", "/api/settings/ssh", `{"enabled":true}`}, {"POST", "/api/apps/photos/install", ""},
 			{"DELETE", "/api/apps/photos", ""}, {"POST", "/api/future/action", ""}, {"GET", "/api/update", ""}, {"GET", "/api/settings/ssh", ""}, {"GET", "/api/store", ""},
 		} {
@@ -119,7 +120,7 @@ func TestProductionBoundary(t *testing.T) {
 			}
 		}
 	}
-	for _, file := range []string{p.Request, p.Check, p.Rollback, ssh.Request} {
+	for _, file := range []string{p.Request, p.Check, p.Rollback, p.Power, ssh.Request} {
 		if _, err := os.Stat(file); !os.IsNotExist(err) {
 			t.Fatal("unauthenticated request wrote action file")
 		}
@@ -153,6 +154,7 @@ func TestProductionBoundary(t *testing.T) {
 	}
 	for _, tc := range []struct{ path, body, file string }{
 		{"/api/settings/ssh", `{"enabled":true}`, ssh.Request}, {"/api/update/rollback", "", p.Rollback}, {"/api/update/check", "", p.Check},
+		{"/api/power/restart", "", p.Power}, {"/api/power/shutdown", "", p.Power},
 	} {
 		if w := authRequest(h, "POST", tc.path, tc.body, "192.168.1.20:99", cookie, true); w.Code != 202 {
 			t.Fatalf("authorized %s: %d %s", tc.path, w.Code, w.Body.String())

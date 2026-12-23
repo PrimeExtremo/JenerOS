@@ -118,7 +118,7 @@
           <article class="settings-card"><h4>Pick your face</h4><div class="avatar-options" role="group" aria-label="Avatar color"><button data-avatar="orange" aria-label="Orange avatar">☀</button><button data-avatar="sage" aria-label="Sage avatar">✿</button><button data-avatar="clay" aria-label="Clay avatar">♥</button></div><p class="setting-help">A little color, saved in this browser.</p></article>
           <article class="settings-card members-card"><h4>Family members</h4><p class="muted">A place for everyone, with no paid limits.</p><p class="setting-help">Family accounts are coming later.</p><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-avatar"/></svg></article>
         </section>
-        <section data-settings-panel="power" hidden><article class="settings-card"><h4>A fresh start</h4><p class="setting-help">If an update gives you trouble, start the other installed version. Your box will restart.</p><button class="pill" id="powerRollback">Open recovery controls</button></article><article class="settings-card"><h4>Restart and shut down</h4><p class="setting-help">Web power controls are coming later. Use your box's local console for now.</p></article></section>
+        <section data-settings-panel="power" hidden><article class="settings-card" id="powerRecovery"><h4>A fresh start</h4><p class="setting-help">If an update gives you trouble, start the other installed version. Your box will restart.</p><button class="pill" id="powerRollback">Open recovery controls</button></article><article class="settings-card"><h4>Restart and shut down</h4><p class="setting-help">Wait until app installs and updates have finished.</p><div class="row"><button class="pill" id="powerRestart" disabled>Restart</button><button class="pill" id="powerShutdown" disabled>Shut down</button></div><p class="setting-help" id="powerMessage" tabindex="-1" role="status" aria-live="polite"></p></article></section>
       </div>
     </div>
   </dialog>
@@ -197,6 +197,7 @@
     <symbol id="i-store-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></symbol>
   </svg>
   <script src="rollback.js"></script>
+  <script src="power.js"></script>
   <script src="desktop-metrics.js"></script>
   <script src="store.js"></script>
   <script src="storage.js"></script>

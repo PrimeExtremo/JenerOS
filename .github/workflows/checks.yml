@@ -60,6 +60,7 @@ jobs:
             .scratch/setup/check-qr.cjs \
             .scratch/setup/check-rollback.cjs \
             .scratch/setup/check-update-helper.cjs \
+            .scratch/setup/check-power.cjs \
             .scratch/setup/check-screen.cjs \
             .scratch/setup/check-kiosk-fallback.cjs \
             .scratch/setup/check-unit-ordering.cjs \

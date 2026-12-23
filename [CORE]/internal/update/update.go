@@ -21,6 +21,7 @@ type Paths struct {
 	Request   string // /run/jeneros/update.request (watched by jeneros-update.path)
 	Check     string // /run/jeneros/check.request (watched by jeneros-update-check.path)
 	Rollback  string // /run/jeneros/rollback.request (root selects the other UKI)
+	Power     string // /run/jeneros/power.request (watched by jeneros-power.path)
 }
 
 var DefaultPaths = Paths{
@@ -29,6 +30,7 @@ var DefaultPaths = Paths{
 	Request:   "/run/jeneros/update.request",
 	Check:     "/run/jeneros/check.request",
 	Rollback:  "/run/jeneros/rollback.request",
+	Power:     "/run/jeneros/power.request",
 }
 
 type Info struct {
