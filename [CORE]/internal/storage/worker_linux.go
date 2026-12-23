@@ -213,9 +213,22 @@ func apply(p Paths, ops workerOps) (err error) {
 	if err := os.Link(reservation.Name(), recordPath); err != nil {
 		return errors.New("That storage name is already in use.")
 	}
+	// Until a disk command runs, a failure must not use up the name. Afterwards
+	// the record stays, so an interrupted disk change is never forgotten.
+	touched, madeDir := false, false
+	defer func() {
+		if err == nil || touched {
+			return
+		}
+		if madeDir {
+			err = errors.Join(err, os.Remove(pool.Path))
+		}
+		err = errors.Join(err, os.Remove(recordPath))
+	}()
 	if err := os.Mkdir(pool.Path, 0o755); err != nil {
 		return err
 	}
+	madeDir = true
 	for _, path := range job.Disks {
 		// Refresh the whole selection immediately before each destructive command.
 		disks, err := ops.discover(ctx, p)
@@ -232,6 +245,7 @@ func apply(p Paths, ops workerOps) (err error) {
 		if err := atomicJSON(p.Status, status); err != nil {
 			return err
 		}
+		touched = true
 		if _, err := ops.run(ctx, "wipefs", "--all", path); err != nil {
 			return err
 		}
@@ -272,7 +286,7 @@ func apply(p Paths, ops workerOps) (err error) {
 	if err := atomicJSON(p.Status, status); err != nil {
 		return err
 	}
-	unit := fmt.Sprintf("[Unit]\nDescription=JenerOS storage %s\nJobTimeoutSec=60s\n\n[Mount]\nWhat=/dev/disk/by-uuid/%s\nWhere=%s\nType=btrfs\nOptions=defaults\nTimeoutSec=60s\n\n[Install]\nWantedBy=local-fs.target\n", job.Name, pool.UUID, pool.Path)
+	unit := fmt.Sprintf("[Unit]\nDescription=JenerOS storage %s\nJobTimeoutSec=60s\n\n[Mount]\nWhat=/dev/disk/by-uuid/%s\nWhere=%s\nType=btrfs\nOptions=nosuid,nodev\nTimeoutSec=60s\n\n[Install]\nWantedBy=local-fs.target\n", job.Name, pool.UUID, pool.Path)
 	u, err := os.OpenFile(unitPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err

@@ -80,7 +80,7 @@ func TestWorker(t *testing.T) {
 					t.Fatal("missing fresh disk checks")
 				}
 				unit, err := os.ReadFile(filepath.Join(p.Units, "fixture.mount"))
-				if err != nil || !strings.Contains(string(unit), "What=/dev/disk/by-uuid/12345678-abcd-abcd-abcd-123456789abc") || !strings.Contains(string(unit), "WantedBy=local-fs.target") {
+				if err != nil || !strings.Contains(string(unit), "What=/dev/disk/by-uuid/12345678-abcd-abcd-abcd-123456789abc") || !strings.Contains(string(unit), "Options=nosuid,nodev\n") || !strings.Contains(string(unit), "WantedBy=local-fs.target") {
 					t.Fatal("persistent UUID mount missing", err)
 				}
 				for _, folder := range []string{"Photos", "Files", "Media", "Backups", ".jeneros"} {
@@ -92,6 +92,12 @@ func TestWorker(t *testing.T) {
 				if info.Status.State != "failed" {
 					t.Fatalf("unexpected status: %+v", info.Status)
 				}
+				// Only a failure after disk work began keeps the name reserved.
+				_, recordErr := os.Stat(filepath.Join(p.Records, job.Name+".json"))
+				_, dirErr := os.Stat(filepath.Join(p.Pools, job.Name))
+				if kept := scenario == "format-failed"; os.IsNotExist(recordErr) == kept || os.IsNotExist(dirErr) == kept {
+					t.Fatalf("name reservation: record %v, folder %v", recordErr, dirErr)
+				}
 				for _, command := range commands {
 					if scenario != "format-failed" && (strings.HasPrefix(command, "wipefs ") || strings.HasPrefix(command, "mkfs.btrfs ")) {
 						t.Fatal("unsafe command: " + command)
@@ -100,6 +106,50 @@ func TestWorker(t *testing.T) {
 						t.Fatal("mounted a failed pool")
 					}
 				}
+			}
+		})
+	}
+}
+
+// A name that is already taken must never lose its record or its folder.
+func TestWorkerKeepsExisting(t *testing.T) {
+	for _, taken := range []string{"record", "folder"} {
+		t.Run(taken, func(t *testing.T) {
+			dir := t.TempDir()
+			p := Paths{Request: filepath.Join(dir, "request"), Status: filepath.Join(dir, "status.json"), SetupDone: filepath.Join(dir, "done"), Pools: filepath.Join(dir, "pools"), Records: filepath.Join(dir, "records"), Units: filepath.Join(dir, "units")}
+			job := Job{Request: requestFor("raid1", 2), ID: strings.Repeat("a", 32)}
+			keep := filepath.Join(p.Records, job.Name+".json")
+			if taken == "folder" {
+				keep = filepath.Join(p.Pools, job.Name, "family.txt")
+			}
+			for _, d := range []string{p.Units, p.Records, filepath.Dir(keep)} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, f := range []string{p.SetupDone, keep} {
+				if err := os.WriteFile(f, []byte("{}"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := atomicJSON(p.Request, job); err != nil {
+				t.Fatal(err)
+			}
+			ops := workerOps{
+				discover: func(context.Context, Paths) ([]Disk, error) { return testDisks(), nil },
+				blank:    func(context.Context, string) error { return nil },
+				run: func(_ context.Context, program string, args ...string) ([]byte, error) {
+					if program == "wipefs" || program == "mkfs.btrfs" {
+						t.Fatal("touched a disk for a taken name")
+					}
+					return []byte("fixture.mount\n"), nil
+				},
+			}
+			if err := apply(p, ops); err == nil {
+				t.Fatal("a taken name was accepted")
+			}
+			if b, err := os.ReadFile(keep); err != nil || string(b) != "{}" {
+				t.Fatalf("existing %s changed: %q %v", taken, b, err)
 			}
 		})
 	}
