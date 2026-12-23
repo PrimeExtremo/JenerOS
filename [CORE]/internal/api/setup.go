@@ -86,6 +86,9 @@ func registerSetup(mux *http.ServeMux, m *setup.Manager, now func() time.Time) {
 			if code == http.StatusInternalServerError {
 				err = errors.New("Could not save setup. Please try again.")
 			}
+			if m.CardSetup() && errors.Is(err, setup.ErrCode) {
+				err = errors.New("Check the code in JENEROS-SETUP.txt on the microSD card. After 10 wrong tries, restart Green.")
+			}
 			writeError(w, code, err)
 			return
 		}

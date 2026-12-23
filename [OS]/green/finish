@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+[ "$0" = /usr/lib/jeneros/finish ] && [ "$(dpkg --print-architecture)" = arm64 ] || exit 1
+U=/usr/lib/systemd/system
+mkdir -p "$U/systemd-growfs-root.service.d" "$U/multi-user.target.wants"
+printf '[Unit]\nWants=systemd-repart.service\nAfter=systemd-repart.service\n' > "$U/systemd-growfs-root.service.d/repart.conf"
+ln -sf ../green-card@.service "$U/multi-user.target.wants/green-card@clear.service"
+for feature in health rollback update kiosk; do
+    rm -rf "$U"/jeneros-"$feature"* /usr/lib/jeneros/"$feature"*
+done
+rm -rf "$U"/plymouth-* /usr/lib/sysusers.d/jeneros-kiosk.conf /usr/lib/sysupdate.d
+# One OS slot and no updates here, so nothing should look for them.
+for timer in systemd-sysupdate systemd-sysupdate-reboot; do
+    rm -f "$U"/*.wants/"$timer.timer" /etc/systemd/system/*.wants/"$timer.timer"
+    ln -sf /dev/null "$U/$timer.timer"
+done
+sed -i '/jeneros-kiosk/d' /usr/lib/tmpfiles.d/jeneros-setup.conf
+# No screen and no second version on Green. The dashboard uses HTTPS.
+sed -i '/On the main screen/,$d; s|http://|https://|' /usr/lib/issue
+sed -i '/jeneros-health/d; /jeneros-update/d' /usr/lib/systemd/system-preset/10-jeneros.preset
+rm -f /etc/ssh/ssh_host_*
+mkdir -p "$U/ssh.service.d"
+printf '[Service]\nExecStartPre=\nExecStartPre=/usr/bin/ssh-keygen -A\nExecStartPre=/usr/sbin/sshd -t -f /usr/lib/jeneros/sshd_config\n' > "$U/ssh.service.d/keys.conf"
+install -m755 /usr/lib/jeneros/green-card /usr/lib/jeneros/card-setup
+install -m644 /usr/lib/jeneros/green-card@.service "$U/"
+echo 'g jeneros-card -' > /usr/lib/sysusers.d/jeneros-card.conf
+mkdir -p "$U/jenerd.service.wants" "$U/jenerd.service.d" "$U/jeneros-setup-apply.service.d"
+ln -sf ../green-card@.service "$U/jenerd.service.wants/green-card@prepare.service"
+printf '[Service]\nSupplementaryGroups=jeneros-card\n' > "$U/jenerd.service.d/card.conf"
+mkdir -p "$U/green-card@prepare.service.d" "$U/green-card@clear.service.d"
+printf '[Unit]\nConditionPathExists=!/var/lib/jeneros/setup-done\n' > "$U/green-card@prepare.service.d/condition.conf"
+printf '[Unit]\nConditionPathExists=/var/lib/jeneros/setup-done\n' > "$U/green-card@clear.service.d/condition.conf"
+# Also check the done marker if a later apply step failed.
+printf '[Service]\nExecStopPost=-/usr/bin/systemctl start green-card@clear.service\n' > "$U/jeneros-setup-apply.service.d/card.conf"
+install -Dm755 /usr/lib/jeneros/verity-hook /etc/initramfs-tools/hooks/green
+install -Dm755 /usr/lib/jeneros/mount-usr /etc/initramfs-tools/scripts/local-bottom/green
+set -- /lib/modules/*-arm64
+test "$#" = 1
+depmod -a "${1##*/}"
+mkinitramfs -o /boot/green.initrd "${1##*/}"

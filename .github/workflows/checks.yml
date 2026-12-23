@@ -47,6 +47,7 @@ jobs:
       - name: Fixtures
         run: |
           for f in \
+            .scratch/green/check-green.cjs \
             .scratch/security/check-security.cjs \
             .scratch/security/check-release-build.cjs \
             .scratch/setup/check-pages.cjs \

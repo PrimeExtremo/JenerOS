@@ -16,6 +16,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OS="$ROOT/[OS]"
 # New hooks copied from Windows must be executable for mkosi to run them.
+link_flags=()
+case "${BOARD:-pc}" in
+    pc) arch=amd64 ;;
+    green)
+        arch=arm64
+        link_flags=(-ldflags="-X github.com/PrimeExtremo/JenerOS/core/internal/update.board=green")
+        : "${GREEN_UBOOT:?Set GREEN_UBOOT}" "${GREEN_DTB:?Set GREEN_DTB}"
+        [[ -s "$GREEN_UBOOT" && -f "$GREEN_UBOOT" && -f "$GREEN_DTB" ]] || exit 1
+        [[ "${TEST_SSH:-}" != 1 ]] || { echo "Green excludes test keys" >&2; exit 1; }
+        ;;
+    *) echo "Unknown BOARD" >&2; exit 1 ;;
+esac
 chmod 0755 "$OS/mkosi.prepare.chroot" "$OS/mkosi.postinst.chroot"
 # The services run these helpers directly; one without its execute bit is a dead
 # service, so set it here instead of trusting how the source was copied.
@@ -46,7 +58,7 @@ OUT="$OS/out"
 # Signing is deliberately provisioned by the maintainer, never by a build.
 # Missing keys must stop a release instead of silently creating a new identity.
 VERIFY=no
-if [ "${RELEASE:-}" = 1 ]; then
+if [ "$arch" = amd64 ] && [ "${RELEASE:-}" = 1 ]; then
     VERIFY=yes
     SIGNING_HOME="$HOME/.jeneros-signing"
     SIGNING_KEY=$(cat "$SIGNING_HOME/signing-key")
@@ -63,7 +75,7 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/usr/bin" "$STAGE/usr/share/jeneros" "$STAGE/usr/lib/sysupdate.d"
 
 echo "==> jenerd"
-(cd "$ROOT/[CORE]" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$STAGE/usr/bin/jenerd" ./cmd/jenerd)
+(cd "$ROOT/[CORE]" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build "${link_flags[@]}" -trimpath -o "$STAGE/usr/bin/jenerd" ./cmd/jenerd)
 
 echo "==> dashboard + store"
 rsync -a --delete "$ROOT/[DASHBOARD]/" "$STAGE/usr/share/jeneros/dashboard/"
@@ -85,6 +97,10 @@ BUILD_DATE="$BUILD_DATE"
 HOME_URL="https://jener.dev/os"
 EOF
 sed "s/@VERSION@/$VERSION/g" "$OS/mkosi.extra/usr/lib/issue" > "$STAGE/usr/lib/issue"
+if [ "$arch" = arm64 ]; then
+    bash "$OS/green/build.sh" "$OS" "$STAGE" "$VERSION"
+    exit 0
+fi
 for f in "$OS"/sysupdate.d/*.transfer; do
     sed -e "s#@UPDATE_URL@#$UPDATE_URL#" -e "s/^Verify=yes$/Verify=$VERIFY/" "$f" > "$STAGE/usr/lib/sysupdate.d/$(basename "$f")"
 done

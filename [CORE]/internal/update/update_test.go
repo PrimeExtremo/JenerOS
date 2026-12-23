@@ -56,3 +56,26 @@ func TestRequestAndStatus(t *testing.T) {
 		t.Errorf("invalid JSON should be ignored, got %s", info.Available)
 	}
 }
+
+func TestGreenUpdatesDisabled(t *testing.T) {
+	old := board
+	board = "green"
+	defer func() { board = old }()
+	p := testPaths(t)
+	p.Check = filepath.Join(p.StatusDir, "check")
+	p.Rollback = filepath.Join(p.StatusDir, "rollback")
+	info, err := Read(p)
+	if err != nil || info.Disabled == "" || info.Current != "0.1.1" {
+		t.Fatalf("green status %+v: %v", info, err)
+	}
+	for _, request := range []func(Paths) error{Request, RequestCheck, RequestRollback} {
+		if request(p) != ErrDisabled {
+			t.Fatal("green request allowed")
+		}
+	}
+	for _, path := range []string{p.Request, p.Check, p.Rollback} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("unexpected request %s: %v", path, err)
+		}
+	}
+}

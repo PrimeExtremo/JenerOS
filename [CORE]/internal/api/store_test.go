@@ -19,7 +19,7 @@ func storeMux(t *testing.T) *http.ServeMux {
 	if err := os.MkdirAll(filepath.Join(dir, "tv", "shots"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"id":"tv","name":"TV","developer":"Jellyfin team","whatsNew":"New.","category":"media",
+	manifest := `{"id":"tv","name":"TV","developer":"Jellyfin team","whatsNew":"New.","category":"media","arch":["amd64","arm64"],
 		"screenshots":["shots/a.png"],"requirements":{"memoryMB":2048,"diskGB":5},
 		"services":[{"name":"server","image":"x"}],"web":{"service":"server","port":8096}}`
 	for name, body := range map[string]string{"tv/app.json": manifest, "tv/shots/a.png": "\x89PNG\r\n\x1a\nfake", "tv/secret.txt": "no"} {

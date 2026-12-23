@@ -16,6 +16,9 @@ var ErrBusy = errors.New("Your box is already updating or restarting. Please wai
 // RequestRollback has no target argument: the root helper selects the other
 // installed JenerOS entry itself, never an entry provided over HTTP.
 func RequestRollback(p Paths) error {
+	if board == "green" {
+		return ErrDisabled
+	}
 	if err := actionAvailable(p); err != nil {
 		return err
 	}

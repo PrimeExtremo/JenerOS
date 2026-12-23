@@ -31,7 +31,15 @@ var DefaultPaths = Paths{
 	Rollback:  "/run/jeneros/rollback.request",
 }
 
+// Set at link time by build.sh.
+var board = "pc"
+
+func IsGreen() bool { return board == "green" }
+
+var ErrDisabled = errors.New("Updates and rollback are off on Home Assistant Green. Safe switching between versions is still untested.")
+
 type Info struct {
+	Disabled          string          `json:"disabled,omitempty"`
 	Current           string          `json:"current"`
 	Available         json.RawMessage `json:"available,omitempty"`
 	Status            json.RawMessage `json:"status,omitempty"`
@@ -46,6 +54,10 @@ func Read(p Paths) (Info, error) {
 		return Info{}, err
 	}
 	info := Info{Current: cur}
+	if board == "green" {
+		info.Disabled = ErrDisabled.Error()
+		return info, nil
+	}
 	if info.Available, err = readJSON(filepath.Join(p.StatusDir, "available.json")); err != nil {
 		return Info{}, err
 	}
@@ -64,6 +76,9 @@ func Read(p Paths) (Info, error) {
 
 // Request asks the system to download and install the newest version.
 func Request(p Paths) error {
+	if board == "green" {
+		return ErrDisabled
+	}
 	if err := actionAvailable(p); err != nil {
 		return err
 	}
@@ -72,6 +87,9 @@ func Request(p Paths) error {
 
 // RequestCheck asks the system to look for a new version now.
 func RequestCheck(p Paths) error {
+	if board == "green" {
+		return ErrDisabled
+	}
 	return os.WriteFile(p.Check, nil, 0o644)
 }
 

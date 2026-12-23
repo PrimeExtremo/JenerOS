@@ -293,13 +293,13 @@ window.JenerStore = (() => {
   function installButton(a) {
     const st = installs[a.id] || {};
     const busy = st.state === 'busy' || st.state === 'installing';
-    const label = busy ? (st.progress ? `${st.progress}%` : 'Waiting...') : installed(a) ? 'Installed' : !a.available || st.state === 'soon' ? 'Coming soon' : 'Install';
+    const label = a.unsupported ? 'Unavailable' : busy ? (st.progress ? `${st.progress}%` : 'Waiting...') : installed(a) ? 'Installed' : !a.available || st.state === 'soon' ? 'Coming soon' : 'Install';
     const off = installed(a) || busy || st.state === 'soon' || !a.available || pending() || offline || !snapshot?.available;
     return `<div class="store-install">
   <button class="pill pill-accent store-install-button${busy ? ' busy' : ''}${!busy && !installed(a) ? ' no-ring' : ''}" data-store-install="${esc(a.id)}" aria-describedby="storeInstallNote"${off ? ' aria-disabled="true"' : ''}${busy ? ' aria-busy="true"' : ''}>
     <svg class="store-ring" viewBox="0 0 36 36" aria-hidden="true"><g transform="rotate(-90 18 18)"><circle class="store-ring-track" cx="18" cy="18" r="14"/>${installed(a) || st.progress ? `<circle class="store-ring-fill" cx="18" cy="18" r="14" style="--progress:${installed(a) ? 100 : st.progress}"/>` : ''}</g>${installed(a) ? '<path class="store-ring-check" d="M12.5 18.5l3.5 3.5 7.5-8" pathLength="1"/>' : ''}</svg>
     <span>${label}<span class="sr-only"> ${esc(a.name)}</span></span></button>
-  <p class="store-help" id="storeInstallNote">${esc(st.message || (installed(a) ? `${a.name} is ${statusText(a).toLowerCase()}.` : `Needs about ${size(a.requirements?.memoryMB)} of memory.`))}</p></div>`;
+  <p class="store-help" id="storeInstallNote">${esc(a.unsupported ? 'This app does not support this processor.' : st.message || (installed(a) ? `${a.name} is ${statusText(a).toLowerCase()}.` : `Needs about ${size(a.requirements?.memoryMB)} of memory.`))}</p></div>`;
   }
   async function install(id) {
     const a = apps.find(x => x.id === id);

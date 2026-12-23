@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"math/big"
 	"net"
 	"net/netip"
@@ -26,7 +27,7 @@ import (
 )
 
 type Paths struct {
-	Done, Owner, PendingOwner, Request, Code, Status, ZoneTable, Network, Keyboard string
+	Done, Owner, PendingOwner, Request, Code, CardCode, Status, ZoneTable, Network, Keyboard string
 }
 
 var DefaultPaths = Paths{
@@ -76,6 +77,7 @@ type Request struct {
 }
 
 type Info struct {
+	CardSetup            bool     `json:"cardSetup,omitempty"`
 	PrivacyPolicyVersion string   `json:"privacyPolicyVersion"`
 	ReservedUsernames    []string `json:"reservedUsernames"`
 	Done                 bool     `json:"done"`
@@ -112,6 +114,15 @@ func New(p Paths) (*Manager, error) {
 	if err != nil || done {
 		return m, err
 	}
+	if p.CardCode != "" {
+		// The Green helper publishes exactly six bytes in a root-owned directory.
+		b, err := os.ReadFile(p.CardCode)
+		if err == nil && regexp.MustCompile("^[0-9]{6}$").Match(b) {
+			m.code = string(b)
+			return m, nil
+		}
+		log.Print("Green setup file missing, unreadable or invalid. Using a random code.")
+	}
 	return m, m.rotateCode()
 }
 
@@ -123,6 +134,10 @@ func (m *Manager) rotateCode() error {
 	code := fmt.Sprintf("%06d", n.Int64())
 	if code == m.code {
 		return m.rotateCode()
+	}
+	if m.paths.CardCode != "" {
+		m.code, m.failures = code, 0
+		return nil
 	}
 	if err := atomicWrite(m.paths.Code, []byte(code+"\n"), 0o644); err != nil {
 		m.code = ""
@@ -142,6 +157,9 @@ func (m *Manager) LocalCode() (string, error) {
 	}
 	if done {
 		m.code = ""
+		return "", nil
+	}
+	if m.paths.CardCode != "" {
 		return "", nil
 	}
 	return m.code, nil
@@ -199,8 +217,12 @@ func ReadInfo(p Paths) (Info, error) {
 	return info, nil
 }
 
+func (m *Manager) CardSetup() bool { return m.paths.CardCode != "" }
+
 func (m *Manager) Info() (Info, error) {
-	return ReadInfo(m.paths)
+	info, err := ReadInfo(m.paths)
+	info.CardSetup = m.CardSetup()
+	return info, err
 }
 
 func timezones(path string) ([]string, error) {

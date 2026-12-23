@@ -16,6 +16,30 @@ import (
 	"time"
 )
 
+func TestIdentityClockRollback(t *testing.T) {
+	i := &Identity{path: filepath.Join(t.TempDir(), "identity.pem")}
+	now := time.Unix(1800000000, 0)
+	refresh := func(host string, at time.Time) string {
+		t.Helper()
+		if err := i.refresh(host, nil, at); err != nil {
+			t.Fatal(err)
+		}
+		return i.Fingerprint()
+	}
+	first := refresh("box", now)
+	behind := now.Add(-48 * time.Hour)
+	if refresh("box", behind) != first {
+		t.Fatal("clock rollback replaced the matching certificate")
+	}
+	second := refresh("renamed", behind)
+	if second == first {
+		t.Fatal("hostname change did not replace the certificate")
+	}
+	if refresh("renamed", behind.Add(366*24*time.Hour)) == second {
+		t.Fatal("expired certificate was reused")
+	}
+}
+
 func TestIdentity(t *testing.T) {
 	dir := t.TempDir()
 	i, err := New(dir)

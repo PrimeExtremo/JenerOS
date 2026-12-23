@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	goruntime "runtime"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -58,6 +60,7 @@ func sameSite(h http.HandlerFunc) http.HandlerFunc {
 }
 
 type storeApp struct {
+	Unsupported bool `json:"unsupported,omitempty"`
 	catalog.Manifest
 	Status  runtime.Status `json:"status"`
 	Runtime *runtime.App   `json:"runtime,omitempty"`
@@ -79,6 +82,15 @@ func (s *Server) system(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, info)
 }
 
+func storeEntry(m catalog.Manifest, arch string) storeApp {
+	app := storeApp{Manifest: m, Status: runtime.NotInstalled}
+	if !slices.Contains(m.Arch, arch) {
+		app.Unsupported = true
+		app.Available = false
+	}
+	return app
+}
+
 func (s *Server) store(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := s.rt.Read()
 	if err != nil {
@@ -88,7 +100,7 @@ func (s *Server) store(w http.ResponseWriter, r *http.Request) {
 	apps := s.cat.Apps()
 	out := make([]storeApp, len(apps))
 	for i, m := range apps {
-		out[i] = storeApp{Manifest: m, Status: runtime.NotInstalled}
+		out[i] = storeEntry(m, goruntime.GOARCH)
 		for j := range snapshot.Apps {
 			if snapshot.Apps[j].ID == m.ID {
 				out[i].Status, out[i].Runtime = snapshot.Apps[j].State, &snapshot.Apps[j]
@@ -136,6 +148,10 @@ func (s *Server) updateStart(w http.ResponseWriter, r *http.Request) {
 	s.actionMu.Lock()
 	defer s.actionMu.Unlock()
 	if err := update.Request(s.updates); err != nil {
+		if errors.Is(err, update.ErrDisabled) {
+			writeError(w, http.StatusNotImplemented, err)
+			return
+		}
 		code := http.StatusInternalServerError
 		if errors.Is(err, update.ErrBusy) {
 			code = http.StatusConflict
@@ -150,6 +166,10 @@ func (s *Server) rollbackStart(w http.ResponseWriter, r *http.Request) {
 	s.actionMu.Lock()
 	defer s.actionMu.Unlock()
 	if err := update.RequestRollback(s.updates); err != nil {
+		if errors.Is(err, update.ErrDisabled) {
+			writeError(w, http.StatusNotImplemented, err)
+			return
+		}
 		code := http.StatusInternalServerError
 		if errors.Is(err, update.ErrBusy) {
 			code = http.StatusConflict
@@ -162,6 +182,10 @@ func (s *Server) rollbackStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
 	if err := update.RequestCheck(s.updates); err != nil {
+		if errors.Is(err, update.ErrDisabled) {
+			writeError(w, http.StatusNotImplemented, err)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}

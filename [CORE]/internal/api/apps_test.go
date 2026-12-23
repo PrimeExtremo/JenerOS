@@ -96,3 +96,17 @@ func TestAppBadRequestsAndProgress(t *testing.T) {
 		t.Fatal("concurrent app work accepted")
 	}
 }
+
+func TestStoreArchitecture(t *testing.T) {
+	m := catalog.Manifest{Available: true, Arch: []string{"amd64"}}
+	if a := storeEntry(m, "arm64"); a.Available || !a.Unsupported {
+		t.Fatal("offered an amd64-only app on Green")
+	}
+	if a := storeEntry(m, "amd64"); !a.Available || a.Unsupported {
+		t.Fatal("hid a compatible app")
+	}
+	m.Arch = nil
+	if storeEntry(m, "amd64").Available {
+		t.Fatal("offered an app without architectures")
+	}
+}

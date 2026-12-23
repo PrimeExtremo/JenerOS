@@ -203,3 +203,27 @@ func TestSetupCodeGuessesAreLimited(t *testing.T) {
 		t.Fatalf("sixth guess: got %d (Retry-After %q), want 429", res.Code, res.Header().Get("Retry-After"))
 	}
 }
+
+func TestCardSetupInfo(t *testing.T) {
+	_, p, req := setupFixture(t)
+	p.CardCode = filepath.Join(t.TempDir(), "card")
+	req.Code = "091273"
+	if err := os.WriteFile(p.CardCode, []byte(req.Code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := setup.New(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	RegisterSetup(mux, m)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/setup", nil))
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(body, "\"cardSetup\":true") || strings.Contains(body, req.Code) {
+		t.Fatal("expected only the card hint")
+	}
+	if res := setupPost(t, mux, req, true); res.Code != http.StatusAccepted || strings.Contains(res.Body.String(), req.Code) {
+		t.Fatal("expected private card pairing", res.Code)
+	}
+}

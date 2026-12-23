@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	goruntime "runtime"
 
 	"github.com/PrimeExtremo/JenerOS/core/internal/runtime"
 )
@@ -27,6 +28,10 @@ func (s *Server) appAction(w http.ResponseWriter, r *http.Request, action string
 	m, ok := s.cat.Get(id)
 	if !ok {
 		writeError(w, http.StatusNotFound, errors.New("Unknown app."))
+		return
+	}
+	if action == "install" && storeEntry(m, goruntime.GOARCH).Unsupported {
+		writeError(w, http.StatusUnprocessableEntity, errors.New("This app does not support this box's processor."))
 		return
 	}
 	if !m.Available {

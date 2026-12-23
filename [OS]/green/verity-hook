@@ -1,0 +1,28 @@
+#!/bin/sh
+set -e
+case "$1" in prereqs) exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+copy_exec "$(command -v veritysetup)" /sbin/veritysetup
+copy_exec "$(command -v dmsetup)" /sbin/dmsetup
+rules=/usr/lib/udev/rules.d
+mkdir -p "$DESTDIR$rules"
+for rule in 55-dm.rules 95-dm-notify.rules 60-persistent-storage-dm.rules; do
+    if [ "$rule" = 60-persistent-storage-dm.rules ] && [ ! -f "$rules/$rule" ]; then
+        continue
+    fi
+    cp -p "$rules/$rule" "$DESTDIR$rules/"
+done
+
+# Let device aliases select board drivers. Only verity needs an explicit load.
+for module in dm_mod dm_verity sha256-arm64 mmc_block i2c-rk3x rk808-regulator \
+              fixed io-domain dw_mmc dw_mmc-rockchip phy-rockchip-naneng-combphy \
+              sdhci-pci vfat nls_cp437 nls_ascii; do
+    modinfo -k "$version" "$module" >/dev/null || {
+        echo "Green: missing $module for $version" >&2
+        exit 1
+    }
+    case "$module" in
+        dm_verity) force_load "$module" ;;
+        *) manual_add_modules "$module" ;;
+    esac
+done

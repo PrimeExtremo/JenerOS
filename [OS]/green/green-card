@@ -1,0 +1,118 @@
+#!/bin/bash
+set -eu
+export LC_ALL=C
+template() {
+    printf '%s\r\n' 'JenerOS setup' \
+        'Before first boot, enter six digits after code= or leave it blank.' \
+        'If blank, wait for the setup page, power off and read this file on a PC.' \
+        'Put the card back, start Green and enter the code at https://jeneros.local.' \
+        'Keep the code private.' "code=$1"
+}
+
+# 1 means invalid text. 2 means unsafe file or read failure.
+parse() {
+    local file=$1 size data line seen=0
+    code=
+    [[ ! -L $file && -f $file ]] || return 2
+    size=$(stat -c %s -- "$file") || return 2
+    (( size <= 4096 )) || return 2
+    # Stop at NUL instead of silently joining digits around it.
+    if IFS= read -r -d '' -n 4097 data < "$file"; then return 1; fi
+    (( ${#data} == size )) || return 2
+    data=${data#$'\xef\xbb\xbf'}
+    while IFS= read -r line; do
+        line=${line%$'\r'}
+        [[ $line == code=* ]] || continue
+        (( seen == 0 )) || return 1
+        seen=1
+        code=${line#code=}
+    done <<< "$data"
+    [[ $code =~ ^[0-9]{6}$ ]]
+}
+
+generate() {
+    local n
+    while :; do
+        n=$(od -An -N4 -tu4 /dev/urandom) || return 1
+        [[ $n =~ ^[[:space:]]*[0-9]+$ ]] || return 1
+        (( n < 4294000000 )) && break
+    done
+    printf -v code '%06d' "$(( n % 1000000 ))"
+}
+
+case $1 in
+    template) template ''; exit 0 ;;
+    parse) parse "$2"; exit 0 ;;
+    prepare|clear) action=$1 ;;
+    *) exit 2 ;;
+esac
+run=/run/jeneros-card
+mnt=$run/boot
+file=$mnt/JENEROS-SETUP.txt
+tmp=$mnt/JSETUP.TMP
+note() { printf 'JenerOS setup is done.\r\n'; }
+mounted=no
+writable=no
+cleanup() {
+    if [[ $mounted == yes ]]; then
+        if [[ $writable == yes ]]; then rm -f -- "$tmp" || echo 'Green: cannot remove temporary file' >&2; fi
+        umount "$mnt" || echo 'Green: cannot unmount boot partition' >&2
+    fi
+    rm -f "$run/pending"
+}
+trap cleanup EXIT
+fail() {
+    if [[ $action == clear ]]; then
+        echo "Green: could not clear setup code. $1" >&2
+    else
+        echo "Green: using random setup code. $1" >&2
+    fi
+    exit 1
+}
+
+rm -f "$run/code" || fail 'Cannot remove old runtime file'
+root=$(findmnt -nro SOURCE --target /) || fail 'Cannot identify root device'
+root=$(readlink -e "$root") || fail 'Cannot resolve root device'
+[[ $root =~ ^/dev/mmcblk[0-9]+p4$ && -b $root ]] || fail 'Expected Green root on partition 4'
+boot=${root%4}1
+[[ -b $boot ]] || fail 'Boot partition missing'
+mkdir -p -m700 "$mnt" || fail 'Cannot create private mount point'
+opts=nosuid,nodev,noexec,umask=0077
+mount -i -t vfat -o "ro,$opts" "$boot" "$mnt" || fail 'Cannot mount boot partition'
+mounted=yes
+write=no
+if parse "$file"; then
+    :
+else
+    [[ $? == 1 ]] || fail 'Cannot safely read JENEROS-SETUP.txt (regular file, 4096 bytes maximum)'
+    write=yes
+fi
+if [[ $action == clear ]]; then
+    if note | cmp -s - "$file"; then write=no; else write=yes; fi
+fi
+if [[ $write == yes || -e $tmp ]]; then
+    if [[ $action == prepare && $write == yes ]]; then
+        generate || fail 'Cannot generate code'
+    fi
+    mount -i -t vfat -o "remount,rw,$opts" "$boot" "$mnt" || fail 'Cannot enable boot writes'
+    writable=yes
+    rm -f -- "$tmp" || fail 'Cannot remove old temporary file'
+fi
+if [[ $write == yes ]]; then
+    if [[ $action == clear ]]; then
+        note > "$tmp" || fail 'Cannot save setup note'
+    else
+        template "$code" > "$tmp" || fail 'Cannot save generated code'
+    fi
+    sync -f "$tmp" || fail 'Cannot flush temporary file'
+    mv -fT "$tmp" "$file" || fail 'Cannot replace boot file'
+    sync -f "$file" || fail 'Cannot flush boot file'
+fi
+umount "$mnt" || fail 'Cannot unmount boot partition'
+mounted=no
+if [[ $action == prepare ]]; then
+    printf '%s' "$code" > "$run/pending" &&
+        chgrp jeneros-card "$run/pending" &&
+        chmod 0440 "$run/pending" &&
+        mv -f "$run/pending" "$run/code" || fail 'Cannot publish runtime file'
+fi

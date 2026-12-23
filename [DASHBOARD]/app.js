@@ -447,6 +447,12 @@ async function renderUpdate() {
   updateVersion = u.current;
   $('osVersion').textContent = `JenerOS ${u.current}`;
 
+  if (u.disabled) {
+    updateOnline = false;
+    updateBusy = false;
+    setUpdate(u.disabled);
+    return;
+  }
   const st = u.status && u.status.state;
   const av = u.available || {};
   updateBusy = rollback.pending || !!u.requested || st === 'installing' || st === 'rebooting';

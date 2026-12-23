@@ -119,6 +119,10 @@
     SetupChoices.set(field, values, selected, preserve);
   }
   function renderPhone() {
+    if (info?.cardSetup) {
+      $('phoneCard').hidden = true;
+      return;
+    }
     const enabled = network?.addresses?.[0] && /^\d{6}$/.test(code) && !finished;
     $('phoneCard').hidden = finished || !info || !BoxUI.local;
     $('phoneLinks').hidden = !enabled;
@@ -225,7 +229,7 @@
     if (!info) { error('Setup choices have not loaded. Check your box\'s connection and try again in a moment.'); return; }
     error('');
     if (step === 0 && !$('acceptedPrivacy').checked) { error('Please accept the JenerOS Privacy Policy to continue.'); return; }
-    if (step === 0 && !/^\d{6}$/.test(code)) { error('Enter the 6-digit code from your box, or scan its setup QR.'); $('setupCode').focus(); return; }
+    if (step === 0 && !/^\d{6}$/.test(code)) { error(info?.cardSetup ? 'Enter the six digits in JENEROS-SETUP.txt on the microSD card.' : 'Enter the 6-digit code from your box, or scan its setup QR.'); $('setupCode').focus(); return; }
     // Welcome has only consent and code gates. Account/optional settings cannot block it.
     for (const input of step === 1 ? document.querySelector('[data-step="1"]').querySelectorAll('input, select') : []) {
       if (input.type === 'hidden' || input.closest('[hidden]')) continue;
@@ -259,14 +263,21 @@
     if (req.network.mode === 'fixed') {
       const ip = req.network.address.split('/')[0];
       const base = BoxUI.address(ip);
-      $('newAddress').href = `${base}/setup.html?code=${encodeURIComponent(code)}`;
+      $('newAddress').href = info.cardSetup ? base + '/setup.html' : `${base}/setup.html?code=${encodeURIComponent(code)}`;
       $('newAddress').textContent = `Moving to ${base} · Continue there if this page loses touch.`;
       $('newAddress').hidden = BoxUI.local;
     }
     try {
       const res = await fetch('/api/setup', { method: 'POST', headers: { 'X-JenerOS': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
       if (res.status === 409) { submitted = true; $('password').value = ''; $('passwordConfirm').value = ''; return; }
-      if (!res.ok) { const body = await res.json(); throw new Error(body.error || "Couldn't start setup. Try again."); }
+      if (!res.ok) {
+        const body = await res.json();
+        if (info.cardSetup && res.status === 403) {
+          if (body.error === 'Your box is already set up.') { busy = false; await done(); return; }
+          step = 0;
+        }
+        throw new Error(body.error || "Couldn't start setup. Try again.");
+      }
       submitted = true;
       // Release form-held passwords as soon as the request is accepted.
       $('password').value = ''; $('passwordConfirm').value = '';
@@ -301,6 +312,21 @@
       if (res.status === 403) { await done(); return; }
       if (!res.ok) throw new Error('Could not load setup choices.');
       info = await res.json();
+      if (info.cardSetup) {
+        const url = new URL(location.href);
+        if (url.searchParams.has('code')) {
+          url.searchParams.delete('code');
+          history.replaceState(null, '', url);
+        }
+        $('codeField').hidden = false;
+        $('setupCode').required = true;
+        code = $('setupCode').value;
+        $('codeField').querySelector('label').textContent = 'Enter the code in JENEROS-SETUP.txt on the microSD card';
+        $('codeField').querySelector('.field-help').textContent = 'If you left it blank, power off Green before reading the card on your PC. Put it back and start Green again.';
+        const notes = document.querySelectorAll('.certificate-help .note');
+        notes[0].textContent = 'Green makes its own HTTPS certificate. Set up on a trusted network. Stop if you cannot confirm this is your Green.';
+        notes[1].hidden = true;
+      }
       choices($('keymap'), info.keymaps, 'us');
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       choices($('timezone'), info.timezones, info.timezones.includes(zone) ? zone : 'UTC');

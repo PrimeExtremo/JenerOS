@@ -26,6 +26,9 @@ sed -i "s/@VERSION@/$version/g" /usr/lib/issue
 if [ -f /usr/lib/tmpfiles.d/jeneros-dev-setup.conf ]; then
     ln -sf /dev/null /usr/lib/systemd/system/jeneros-kiosk.service
 fi
+if [ -f /usr/lib/jeneros/finish ]; then
+    sh /usr/lib/jeneros/finish
+else
 T=/usr/share/plymouth/themes
 mkdir -p "$T/jeneros"
 cp -rn "$T/spinner/." "$T/jeneros/"
@@ -41,6 +44,8 @@ sed -e 's#^Name=Spinner#Name=JenerOS#' -e '/^Name\[/d' \
 # which A/B updates never touch, so an /etc setting would never reach updated systems.
 sed -i 's#^Theme=.*#Theme=jeneros#' /usr/share/plymouth/plymouthd.defaults
 
+fi
+
 # Enable JenerOS units from /usr, not with presets: presets write their links
 # into /etc, which A/B updates never touch, so a unit added in an update would
 # stay disabled on every machine that was already installed.
@@ -51,10 +56,10 @@ want avahi-daemon.socket sockets.target.wants
 want jenerd.service multi-user.target.wants
 want jeneros-firewall.service sysinit.target.wants
 want ssh.service multi-user.target.wants
-want jeneros-health.service multi-user.target.wants
-want jeneros-health.service boot-complete.target.requires
-want jeneros-update.path multi-user.target.wants
-want jeneros-rollback.path multi-user.target.wants
+[ -f /usr/lib/jeneros/finish ] || want jeneros-health.service multi-user.target.wants
+[ -f /usr/lib/jeneros/finish ] || want jeneros-health.service boot-complete.target.requires
+[ -f /usr/lib/jeneros/finish ] || want jeneros-update.path multi-user.target.wants
+[ -f /usr/lib/jeneros/finish ] || want jeneros-rollback.path multi-user.target.wants
 want jeneros-ssh.path multi-user.target.wants
 want jeneros-storage-create.path multi-user.target.wants
 want opt-incus.mount local-fs.target.wants
@@ -66,13 +71,14 @@ want jeneros-apps-init.service multi-user.target.wants
 want jeneros-apps-restore.service multi-user.target.wants
 want jeneros-apps.path multi-user.target.wants
 want jeneros-apps-status.timer timers.target.wants
-want jeneros-update-check.path multi-user.target.wants
-want jeneros-update-check.timer timers.target.wants
+[ -f /usr/lib/jeneros/finish ] || want jeneros-update-check.path multi-user.target.wants
+[ -f /usr/lib/jeneros/finish ] || want jeneros-update-check.timer timers.target.wants
 want jeneros-setup-apply.path multi-user.target.wants
-want jeneros-kiosk.service multi-user.target.wants
-want jeneros-kiosk.service jenerd.service.wants
-want jeneros-kiosk-fallback.service multi-user.target.wants
+[ -f /usr/lib/jeneros/finish ] || want jeneros-kiosk.service multi-user.target.wants
+[ -f /usr/lib/jeneros/finish ] || want jeneros-kiosk.service jenerd.service.wants
+[ -f /usr/lib/jeneros/finish ] || want jeneros-kiosk-fallback.service multi-user.target.wants
 # tty1 belongs to the kiosk in releases; password logins stay available on tty2.
+[ ! -f /usr/lib/jeneros/finish ] || exit 0
 for tty in 2 3 4 5 6; do
     mkdir -p "$U/getty.target.wants"
     ln -sf ../getty@.service "$U/getty.target.wants/getty@tty$tty.service"

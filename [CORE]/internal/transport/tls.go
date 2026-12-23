@@ -118,7 +118,8 @@ func (i *Identity) refresh(host string, ips []net.IP, now time.Time) error {
 				match = false
 			}
 		}
-		if match && now.After(c.NotBefore) && now.Add(30*24*time.Hour).Before(c.NotAfter) {
+		// A reboot without a working RTC can put us before NotBefore.
+		if match && now.Add(30*24*time.Hour).Before(c.NotAfter) {
 			return nil
 		}
 	}

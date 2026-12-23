@@ -1,0 +1,30 @@
+[Unit]
+Description=Green microSD setup (%i)
+After=systemd-sysusers.service
+Before=jenerd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/jeneros/card-setup %i
+RuntimeDirectory=jeneros-card
+RuntimeDirectoryPreserve=yes
+RuntimeDirectoryMode=0755
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=20
+PrivateMounts=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_CHOWN
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+SystemCallFilter=@system-service @mount
+MemoryDenyWriteExecute=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

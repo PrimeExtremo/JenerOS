@@ -114,12 +114,18 @@ func main() {
 	api.RegisterStorage(mux, storage.DefaultPaths)
 	var firstBoot *setup.Manager
 	if *setupEnabled {
-		firstBoot, err = setup.New(setup.DefaultPaths)
+		paths := setup.DefaultPaths
+		if update.IsGreen() {
+			paths.CardCode = "/run/jeneros-card/code"
+		}
+		firstBoot, err = setup.New(paths)
 		if err != nil {
 			log.Fatalf("initialize setup: %v", err)
 		}
 		api.RegisterSetup(mux, firstBoot)
-		srv.SetupCode = firstBoot.LocalCode
+		if !update.IsGreen() {
+			srv.SetupCode = firstBoot.LocalCode
+		}
 	}
 	web := http.FileServer(http.Dir(*webDir))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
