@@ -67,22 +67,34 @@ Tried on 2026-12-23 with U-Boot 2025.01 in QEMU: a good update, a wrong checksum
 
 To repeat it, build QEMU's U-Boot (`qemu_arm64_defconfig`) with MMC_PCI, MMC_SDHCI and CMD_MMC on, SDMA off, PREBOOT "pci enum" and BOOTCOMMAND "bootflow scan -b mmc". Then start the image with `UBOOT=<u-boot.bin>` and `qemu-boot.sh`, run `qemu-test.py <folder> setup check` and `qemu-copies.py`.
 
+### Known gaps, to fix before anyone uses it
+
+A code review on 2026-12-23 found these. None is fixed yet.
+
+* A new copy without a working network driver still counts as good, because the check only asks the box itself. Nobody could reach it, and there is no command to go back.
+* The new copy starts the app engine before it is accepted. If its database format is newer, the old copy may not be able to start apps after going back.
+* `/good.env` can name the wrong copy after a power cut at the wrong moment. That matters only if the checksummed sector is damaged later too. Write it again before each install.
+* If the good copy's start files are unreadable, U-Boot starts the other copy, but `green-slot install` then refuses to repair the broken one.
+* If the good copy's system is damaged, the box restarts forever instead of trying the other copy.
+* The wrong-checksum test accepts any failed install, also one that failed for another reason.
+
 ### Watchdog design
 
 The Green's chip has a timer that restarts the board when nothing resets it. This is what the sources say. **None of it has run on a real Green.**
 
-* The board tree has `watchdog@fe600000` (`snps,dw-wdt`), not disabled. Debian ships the driver, `dw_wdt`, as a module that loads by itself. The timer's clock should be 24 MHz, so it can count at most about 89 seconds.
+* The board tree has `watchdog@fe600000` (`snps,dw-wdt`), not disabled. Debian ships the driver, `dw_wdt`, as a module that loads by itself. Its clock is 24 MHz, so it can count at most about 89 seconds.
+* Home Assistant OS turns this driver off for the Green in its kernel settings, without a reason we could find. Treat that as a warning.
 * The Green's U-Boot has no watchdog driver and no `wdt` command. It does have `mw`, which writes to a hardware address.
 
-**Step 1, in the two-copy layout only.** systemd resets the timer (`RuntimeWatchdogSec=3min`). For times longer than the chip can count, the kernel resets it in between. This covers a crash or hang after systemd starts. In QEMU, with a different watchdog (i6300ESB) and a one-minute limit, a crashed kernel restarted by itself. The same crash without the setting stayed dead.
+**Step 1, in the two-copy layout only.** systemd resets the timer (`RuntimeWatchdogSec=3min`). For times longer than the chip can count, the kernel resets it in between. This covers a kernel crash, a full lockup or a hang of systemd itself, once the driver has loaded. It does not cover a single hung service. By the source code, Shut down still leaves the box off. In QEMU, with a different watchdog (i6300ESB) and a one-minute limit, a crashed kernel restarted by itself. The same crash without the setting stayed dead.
 
-**Step 2, not written.** Only U-Boot can cover a kernel that hangs before systemd. Before `booti`, and only for a copy on trial, `boot.cmd` would write `mw.l 0xfe600004 0xff` (longest time), `mw.l 0xfe600000 1` (on) and `mw.l 0xfe60000c 0x76` (start counting). The driver must then load in the initrd, because the kernel only takes over a running timer once its driver is there. A later hang is covered only if `watchdog.open_timeout` is set too. Otherwise the kernel keeps resetting the timer for a system that never comes up.
+**Step 2, not written.** Only U-Boot can cover a kernel that hangs before systemd. Before `booti`, and only for a copy on trial, `boot.cmd` would write `mw.l 0xfe600004 0xff` (longest time), `mw.l 0xfe600000 1` (on) and `mw.l 0xfe60000c 0x76` (start counting). But Linux turns off clocks that no driver uses late in its own start, and this driver is a module, so the timer should then stop until the driver loads. Covering that gap needs `clk_ignore_unused` or a built-in driver. A later hang is covered only if `watchdog.open_timeout` is set too. Otherwise the kernel keeps resetting the timer for a system that never comes up.
 
 Risks to settle on a real board first, with the serial cable connected:
 
-* A start that takes longer than 89 seconds to load the driver would restart a healthy new copy, twice, and reject it. Measure the time first.
-* The timer probably cannot be switched off again without a reset, and this tree gives Linux no reset line for it.
-* It is unproven that this timer resets the whole board, that its clocks run in U-Boot, and that the card starts cleanly after such a reset.
+* With `clk_ignore_unused`, a start that takes longer than 89 seconds to load the driver would restart a healthy new copy, twice, and reject it. Measure the time first.
+* The Linux driver cannot switch the timer off, because this tree gives it no reset line.
+* It is unproven that this timer resets the whole board, that its clocks run in U-Boot, and that the card starts cleanly after such a reset. Rockchip chips may need a setting in the clock unit first. On the serial console, `md.l 0xfdd20368 1` (bits 13 and 14 are 0 when the clocks run) and `md.l 0xfdd200dc 1` only read and answer part of this.
 * A wrong address in `mw` can hang the board. The start is counted before that, so unplugging the power still leads back to the good copy.
 * Never arm it for the good copy. A slow card could then restart the box forever.
 
