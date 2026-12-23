@@ -256,7 +256,8 @@ if ok("update files are still on the box", run("test -s \"$(eval echo ~$SUDO_USE
     run(f"cat > \"$(eval echo ~$SUDO_USER)/up/usrhash\" <<< {open(update + '/usrhash').read().strip()}")
     run("systemd-run -q --unit=cut /usr/lib/jeneros/green-slot install \"$(eval echo ~$SUDO_USER)/up\"")
     time.sleep(60)
-    ok("still writing", run("systemctl is-active cut").stdout.strip() == "active", run("journalctl -u cut -o cat | tail -3").stdout)
+    r = run("systemctl is-active cut; journalctl -u cut -o cat | tail -3")
+    ok("still writing", r.stdout.startswith("active\n"), f"exit {r.returncode}: {r.stdout}{r.stderr[-300:]}")
     power_cycle()
     came_back("")
     state("copy b still runs", "b b 0")
@@ -280,7 +281,8 @@ if ok("update files are still on the box", run("test -s \"$(eval echo ~$SUDO_USE
     if not state("a runs while b is marked good", "a b 0"):
         sys.exit(1)
     ok("no trial flag", run("! grep -qw green.trial=1 /proc/cmdline").returncode == 0)
-    if not ok("repair b", install().returncode == 0):
+    r = install()
+    if not ok("repair b", r.returncode == 0, f"exit {r.returncode}: {r.stderr[-300:]}"):
         sys.exit(1)
     state("a is good during repair", "a a 2", "b")
     restart()
