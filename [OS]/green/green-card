@@ -13,6 +13,8 @@ template() {
 parse() {
     local file=$1 size data line seen=0
     code=
+    # A missing file is written again with a new code, or nobody could finish setup.
+    [[ -e $file || -L $file ]] || return 1
     [[ ! -L $file && -f $file ]] || return 2
     size=$(stat -c %s -- "$file") || return 2
     (( size <= 4096 )) || return 2

@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -112,9 +113,11 @@ func (i *Identity) refresh(host string, ips []net.IP, now time.Time) error {
 	defer i.mu.Unlock()
 	if i.cert != nil {
 		c := i.cert.Leaf
-		match := c.Subject.CommonName == host && len(c.DNSNames) == 2 && c.DNSNames[0] == host && c.DNSNames[1] == host+".local" && len(c.IPAddresses) == len(ips)
-		for n, ip := range ips {
-			if n >= len(c.IPAddresses) || !ip.Equal(c.IPAddresses[n]) {
+		match := c.Subject.CommonName == host && len(c.DNSNames) == 2 && c.DNSNames[0] == host && c.DNSNames[1] == host+".local"
+		// Addresses can be missing for a while, for example when the router starts
+		// later than the box. That is no reason for a new browser warning.
+		for _, ip := range ips {
+			if !slices.ContainsFunc(c.IPAddresses, ip.Equal) {
 				match = false
 			}
 		}

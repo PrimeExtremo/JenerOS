@@ -25,6 +25,15 @@ type record struct {
 }
 
 func atomicJSON(path string, v any, mode os.FileMode) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return atomicFile(path, append(b, '\n'), mode)
+}
+
+// atomicFile leaves the old file or the complete new one, also after a power cut.
+func atomicFile(path string, data []byte, mode os.FileMode) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".apps-*")
 	if err != nil {
 		return err
@@ -34,7 +43,7 @@ func atomicJSON(path string, v any, mode os.FileMode) error {
 		f.Close()
 		return err
 	}
-	err = json.NewEncoder(f).Encode(v)
+	_, err = f.Write(data)
 	if err == nil {
 		err = f.Sync()
 	}

@@ -9,7 +9,7 @@ check() {
     output=$(bash "$helper" parse "$file" 2>&1) || status=$?
     [[ $status == "$1" && -z $output ]] || { echo "Parser case failed at line $2" >&2; exit 1; }
 }
-check 2 "$LINENO"
+check 1 "$LINENO"
 file=$dir
 check 2 "$LINENO"
 file=$dir/file
@@ -43,6 +43,9 @@ exercise() {
     : > "$dir/events"
     source <(sed -n '/^write=no$/,/^umount /{ /^umount /!p; }' "$helper")
 }
+rm -f "$file"
+exercise prepare
+parse "$file" # a missing file comes back with a usable code
 template '' > "$file"
 exercise prepare
 parse "$file"
