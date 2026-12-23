@@ -47,6 +47,9 @@ const server = http.createServer((req, res) => {
         const errors = [], passed = [];
         for (const page of ${JSON.stringify(['storage', 'apps'].includes(suite) ? ['index'] : suite === 'phone-polish' ? ['setup', 'login', 'index'] : suite === 'kiosk-shine' ? ['setup', 'login', 'screen'] : suite === 'shine' ? ['setup', 'login'] : ['setup'])})
         for (const theme of ['dark', 'light']) for (const [width, height] of ${JSON.stringify(['storage', 'apps'].includes(suite) ? [[360,780],[390,844],[780,360],[1280,800]] : suite === 'phone-polish' ? [[360,780],[390,844],[430,932],[780,360],[932,430],[1280,800]] : [[1280,800],[390,800]])}) for (const mode of ${JSON.stringify(['storage', 'apps'].includes(suite) ? ['native', 'missing', 'reduced-motion', 'large-text'] : suite === 'phone-polish' ? ['native', 'large-text', 'missing'] : suite === 'welcome' ? ['native', 'missing', 'throwing', 'noop', 'qr-failure'] : suite.endsWith('shine') ? ['native', 'reduced-motion', 'reduced-transparency'] : ['native'])}) {
+          const tag = page + '/' + theme + '/' + width + 'x' + height + '/' + mode;
+          // JENER_UI_ONLY=login/dark runs one part, so parts can run side by side.
+          if (!tag.startsWith(${JSON.stringify(process.env.JENER_UI_ONLY || '')})) continue;
           const frame = document.createElement('iframe'); frame.width = width; frame.height = height;
           frame.style.border = '0'; document.body.append(frame);
           const result = await new Promise(resolve => {
@@ -55,7 +58,6 @@ const server = http.createServer((req, res) => {
             window.addEventListener('message', listener);
             frame.src = '/' + page + '.html?code=012345&theme=' + theme + '&mode=' + mode;
           });
-          const tag = page + '/' + theme + '/' + width + 'x' + height + '/' + mode;
           if (result.error) errors.push(tag + ': ' + result.error); else passed.push(tag);
           frame.remove();
         }
