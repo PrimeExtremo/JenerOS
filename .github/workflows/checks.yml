@@ -1,5 +1,5 @@
-# Fast checks for every pull request: the same ones an AI or contributor runs
-# locally (see AGENTS.md). No OS images are built here.
+# Fast checks for every pull request: the same ones a contributor
+# runs locally. No OS images are built here.
 name: checks
 
 on:
@@ -61,11 +61,13 @@ jobs:
             .scratch/setup/check-phone.cjs \
             .scratch/setup/check-qr.cjs \
             .scratch/setup/check-rollback.cjs \
+            .scratch/setup/check-update-helper.cjs \
             .scratch/setup/check-power.cjs \
             .scratch/setup/check-screen.cjs \
             .scratch/setup/check-kiosk-fallback.cjs \
             .scratch/setup/check-unit-ordering.cjs \
             .scratch/apps/check-apps.cjs \
+            .scratch/files/check-files.cjs \
             .scratch/setup/check-validation.cjs \
             .scratch/setup/check-icons-public.cjs \
             .scratch/zimaos/check-desktop.cjs \

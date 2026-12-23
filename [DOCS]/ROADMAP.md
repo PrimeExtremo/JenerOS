@@ -9,7 +9,7 @@ means it is built and waiting for the next release.
 - [x] Dashboard shell (works with mock data when jenerd isn't running)
 - [x] Five starter manifests: Photos, Drive, Home, TV, Relay
 
-## Phase 1 — Bootable OS (PC version done; the task log is [PHASE-1.md](PHASE-1.md))
+## Phase 1 — Bootable OS (PC version done)
 - [x] M1: boots in a VM, jenerd serves the dashboard on :80 (2026-10-07)
 - [x] M2: read-only system, A/B updates, automatic rollback (2026-10-07)
 - [x] M3: btrfs storage pools and the first-boot wizard (0.4.0); Incus 7 (next version)

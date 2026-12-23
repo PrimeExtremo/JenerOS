@@ -52,7 +52,7 @@ capacity is capped by the space on the other disks; stripe + mirror uses a
 conservative estimate based on the smallest disk. Extra copies are protection,
 not a separate backup. Bays are illustrative, not physical slot detection.
 
-VM acceptance and recovery checks: `.scratch/zimaos/PHASE-4-REVIEW.md`.
+Storage checks: `.scratch/zimaos/check-storage.cjs` and the Go tests in `[CORE]/internal/storage`.
 
 ## What's on a data disk
 

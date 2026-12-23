@@ -9,7 +9,7 @@ The **Arvey name and AV monogram are retired**. Never use them here.
   Files and rules: [logo/README.md](logo/README.md).
 - **Wordmark:** **JENEROS** in custom wide geometric capitals with chamfered corners, drawn as
   paths to match the J (no font). Files: `logo/jeneros-wordmark.svg` (ink) and
-  `logo/jeneros-wordmark-light.svg` (paper). Jener picked this techy look over clean grotesk
+  `logo/jeneros-wordmark-light.svg` (paper). This techy look was picked over clean grotesk
   versions on 2026-10-08; keep it.
 - Monochrome: ink `#1F1913` on light, paper `#F6F1E7` on dark. No orange in the logo.
 

@@ -1,9 +1,9 @@
 # App runtime: build and VM checks
 
-Prepared by Codex, 2026-10-10. These commands have **not** been run against a VM.
+Written 2026-10-10. These commands have **not** been run against a VM.
 Use a disposable test VM and test photos. Do not publish this test-key image.
 The Windows work was files and local fixtures only. No Go toolchain is installed
-there. Claude must format, compile and test before building an image.
+there. Format, compile and test on Linux before building an image.
 
 ## 1. Build VM checks
 
@@ -49,9 +49,9 @@ Zabbly's signing-key fingerprint and checks the 7.0 series. Verify mkosi actuall
 runs `mkosi.prepare.chroot` and includes `/usr/lib/incus` in the usr artifact.
 
 With the disposable VMware test VM powered off, copy the resulting VMDK into its
-existing folder under `S:\[VMs]\[JENEROS-RELEASE-TEST]`. Preserve its VMX and use its
+existing folder. Preserve its VMX and use its
 normal disk replacement procedure. Boot, complete owner setup, and use its LAN
-address in a browser. Do not replace Jener's regular VM or publish these files.
+address in a browser. Do not use a VM you rely on or publish these files.
 
 ## 3. Engine and boot checks
 
@@ -226,5 +226,5 @@ Relay and custom installs must stay Coming soon.
 - Check Cog/pixman idle CPU with the store open and during progress. No repeating
   install-ring animation is used. Check real touch, keyboard and screen reader.
 
-Record versions, commands, results and fixes in AI-UPDATES.md. Leave milestone
+Record versions, commands, results and fixes in the pull request. Leave milestone
 boxes open until all their listed acceptance checks really pass.

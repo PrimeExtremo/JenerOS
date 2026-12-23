@@ -129,6 +129,12 @@ func (rt *Incus) Read() (Snapshot, error) {
 	// timestamps do not make the last CPU/memory sample current again.
 	if !s.Available || s.Sampled.IsZero() || time.Since(s.Sampled) > 45*time.Second {
 		for i := range s.Apps {
+			// One app's long install says nothing about the others: they keep
+			// their last state and Open link, only without old measurements.
+			if s.Available && active(s.Progress.Stage) && s.Apps[i].ID != s.Progress.App {
+				s.Apps[i].CPU = nil
+				continue
+			}
 			if !s.Apps[i].DataKept {
 				s.Apps[i].State, s.Apps[i].CPU = "unknown", nil
 				s.Apps[i].URL = ""

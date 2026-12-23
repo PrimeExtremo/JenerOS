@@ -52,9 +52,11 @@ window.addEventListener('load', async () => {
         for (const frame of a.effect.getKeyframes()) assert(Object.keys(frame).every(key => ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'].includes(key)), 'Only transform/opacity change');
         return a;
       };
+      // A cold start can begin the one sweep late. It must still end by itself.
+      const ended = async () => { await delay(2000); for (let i = 0; i < 40 && light.getAnimations().length; i++) await delay(50); };
       if (mode === 'native') checkSweep();
       else assert(!light.getAnimations().length, 'Reduced preference suppresses initial sweep');
-      await delay(2000);
+      await ended();
       await still();
       pref('reduced-motion', false); pref('reduced-transparency', false);
       window.dispatchEvent(new Event('resize'));
@@ -67,7 +69,7 @@ window.addEventListener('load', async () => {
         await delay(350);
         assert(!document.querySelector('[data-step="1"]').hidden, 'Real Continue changes step');
         checkSweep();
-        await delay(2000);
+        await ended();
         await still();
         // Input changes on the same step must not restart a sweep.
         document.getElementById('username').dispatchEvent(new Event('input', { bubbles: true }));

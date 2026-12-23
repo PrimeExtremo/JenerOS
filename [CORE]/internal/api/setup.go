@@ -63,7 +63,7 @@ func registerSetup(mux *http.ServeMux, m *setup.Manager, now func() time.Time) {
 		}
 		if !allowed {
 			w.Header().Set("Retry-After", retrySeconds(wait))
-			writeError(w, http.StatusTooManyRequests, errors.New("Too many tries. Wait a few minutes, then use the current code on your box."))
+			writeError(w, http.StatusTooManyRequests, errors.New("Too many tries. Wait "+waitText(wait)+", then use the code your box shows now."))
 			return
 		}
 		req, err := setup.Decode(http.MaxBytesReader(w, r.Body, 8192))
@@ -71,13 +71,26 @@ func registerSetup(mux *http.ServeMux, m *setup.Manager, now func() time.Time) {
 			writeError(w, 400, err)
 			return
 		}
-		if err := m.Submit(req); err != nil {
+		err = m.Submit(req)
+		if !errors.Is(err, setup.ErrCode) {
+			// Only guesses count. Someone with the right code may correct other fields.
+			perIP.Reset(ip)
+		}
+		if err != nil {
 			code := http.StatusInternalServerError
+			if errors.Is(err, setup.ErrCode) {
+				if m.CardSetup() {
+					err = errors.New("Check the code in JENEROS-SETUP.txt on the microSD card. After 10 wrong tries, restart Green.")
+				}
+				// The page asks for the new code instead of starting over.
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error(), "reason": "code"})
+				return
+			}
 			var invalid setup.ValidationError
 			if errors.As(err, &invalid) {
 				code = http.StatusBadRequest
 			}
-			if errors.Is(err, setup.ErrCode) || errors.Is(err, setup.ErrDone) {
+			if errors.Is(err, setup.ErrDone) {
 				code = http.StatusForbidden
 			}
 			if errors.Is(err, setup.ErrBusy) {
@@ -85,9 +98,6 @@ func registerSetup(mux *http.ServeMux, m *setup.Manager, now func() time.Time) {
 			}
 			if code == http.StatusInternalServerError {
 				err = errors.New("Could not save setup. Please try again.")
-			}
-			if m.CardSetup() && errors.Is(err, setup.ErrCode) {
-				err = errors.New("Check the code in JENEROS-SETUP.txt on the microSD card. After 10 wrong tries, restart Green.")
 			}
 			writeError(w, code, err)
 			return

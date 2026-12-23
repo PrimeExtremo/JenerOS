@@ -30,12 +30,22 @@ try {
   mock('gpg', 'case " $* " in *" --list-secret-keys "*) exit 0;; esac\ninput=${@: -1}\nwhile [ "$#" -gt 0 ]; do if [ "$1" = --output ]; then output=$2; break; fi; shift; done\nsha256sum "$input" > "$output"');
   mock('gpgv', 'case " $* " in *" --keyring "*) ;; *) exit 9;; esac\nwhile [ "$#" -gt 0 ]; do if [ "$1" = --keyring ]; then ring=$2; shift 2; break; fi; shift; done\n[ "$(cat "$ring")" = public-key-only ]\nsha256sum -c "$1" >/dev/null');
   const env = {...process.env, PATH: [path.join(dir, 'bin'), process.env.PATH].join(path.delimiter), TEST_REPO_ROOT:shellPath(dir), TEST_SIGNING_HOME:shellPath(path.join(dir, 'signer')), TEST_MARKER:'../built', NO_VMDK:'1', DEV_SSH_KEY:shellPath(path.join(dir, 'absent-key')), VERSION:'0.4.99', UPDATES_DIR:shellPath(path.join(dir, 'updates')), VM_DIR:shellPath(path.join(dir, 'vm'))};
-  const run = release => spawnSync(shell, [shellPath(path.join(dir, '[OS]/build.sh'))], {env:{...env, RELEASE:release}, encoding:'utf8', windowsHide:true, timeout:30000});
+  const run = (release, more = {}) => spawnSync(shell, [shellPath(path.join(dir, '[OS]/build.sh'))], {env:{...env, RELEASE:release, ...more}, encoding:'utf8', windowsHide:true, timeout:30000});
   let r = run('1');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(read('updates/SHA256SUMS.gpg'), /^[a-f0-9]{64}/);
   assert.equal(read('[OS]/build/staging/usr/lib/systemd/import-pubring.gpg'), 'public-key-only\n');
   for (const name of fs.readdirSync(path.join(dir, '[OS]/sysupdate.d'))) assert.match(read('[OS]/build/staging/usr/lib/sysupdate.d/' + name), /^Verify=yes$/m);
+  // A release can never carry deliberate breakage, a login key or a signature it should not have.
+  assert.match(fs.readFileSync('[OS]/mkosi.conf', 'utf8'), /^Autologin=no$/m);
+  assert.notEqual(run('true').status, 0, 'RELEASE=true must not quietly make a dev build');
+  assert.notEqual(run('1', {BROKEN:'1'}).status, 0, 'a broken release was built');
+  fs.rmSync(path.join(dir, 'updates'), {recursive:true}); fs.mkdirSync(path.join(dir, 'updates'));
+  write('home/.ssh/authorized_keys', 'fixture\n');
+  r = run('1', {TEST_SSH:'1', HOME:shellPath(path.join(dir, 'home'))});
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'updates')), [], 'a test-login build reached the release folder');
+  const testOnly = path.join(dir, 'home/jeneros-test-only/0.4.99');
+  assert.ok(r.status === 0 && fs.existsSync(testOnly) && !fs.existsSync(path.join(testOnly, 'SHA256SUMS.gpg')), 'a test-login build was signed\n' + r.stderr);
   // Mismatched public trust stops before even the mocked image builder runs.
   fs.unlinkSync(path.join(dir, 'built'));
   write('signer/trusted-keys.gpg', 'wrong-public-key\n');

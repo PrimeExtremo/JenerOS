@@ -124,9 +124,12 @@
     list.addEventListener('mousedown', e => e.preventDefault());
   }
   $('zoneSearch').addEventListener('keydown', e => {
-    if (e.key !== 'ArrowDown') return;
+    // Enter would otherwise submit the whole setup from this search box.
+    if (e.key === 'Enter') e.preventDefault();
+    if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;
     e.preventDefault(); e.stopPropagation();
     const picker = pickers.get('timezone');
+    if (!picker.items.length) return;
     picker.list.focus();
     if (picker.active < 0 && picker.items.length) picker.activate(0);
   });

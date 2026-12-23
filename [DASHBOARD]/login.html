@@ -17,16 +17,19 @@
   <link rel="stylesheet" href="desktop.css">
   <link rel="stylesheet" href="onboarding.css">
   <link rel="stylesheet" href="shine.css">
+  <link rel="stylesheet" href="pixel.css">
+  <script src="models.js" defer></script>
   <script src="session.js" defer></script>
   <script src="login.js" defer></script>
 </head>
 <body class="onboarding-page login-page">
   <a class="skip" href="#main">Skip to sign in</a>
   <div class="desktop-wallpaper" aria-hidden="true"></div>
+  <canvas class="onboarding-model" data-model="j" aria-hidden="true"></canvas>
   <main id="main" class="onboarding-main">
     <form id="loginForm" class="onboarding-card" novalidate>
       <img class="onboarding-mark" src="logo.svg" alt="" width="96" height="96">
-      <h1 class="page-title">Welcome home.<br>Sign in to JenerOS</h1>
+      <h1 class="page-title">Welcome <em class="em">home.</em><br>Sign in to JenerOS</h1>
       <p class="lede">Use the owner account you created for this box.</p>
       <div class="account-fields">
         <div class="field"><label for="loginUsername">Username</label><input id="loginUsername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required aria-describedby="loginError"></div>

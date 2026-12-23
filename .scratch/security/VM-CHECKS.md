@@ -1,8 +1,8 @@
 # Security hardening acceptance
 
-Files only in this run. These commands are for Claude/Jener on the Debian build
+Files only in this run. These commands are for the Debian build
 VM and a disposable JenerOS VM after separately authorizing builds/VM changes.
-Do not run these as Windows administrator. Keep VM disks and build output on S:.
+Do not run these as Windows administrator. Keep VM disks and build output outside the repository.
 Preserve 0.4.1 firewall/LLMNR and 0.4.2's setup limit acceptance results.
 
 ## Before an image build (build VM)

@@ -1,6 +1,6 @@
 /* JenerOS dashboard. Apple-style structure (frosted bar, soft rounded cards,
-   colorful app tiles) in a Claude + Zen Browser palette: warm paper, ink,
-   Claude orange for actions, muted warm hues for apps. */
+   colorful app tiles) in a warm palette: paper, ink,
+   orange for actions, muted warm hues for apps. */
 
 @font-face {
   font-family: 'Bricolage Grotesque';
@@ -17,7 +17,7 @@
   --soft: #5f5d55;
   --line: rgba(46, 46, 46, 0.12);
   --hover: rgba(46, 46, 46, 0.06);
-  --accent: #d97757;         /* Claude orange */
+  --accent: #d97757;         /* JenerDev orange */
   --accent-ink: #a6492b;     /* orange text on paper, AA */
   --accent-solid: #b9562f;   /* button fill: white text passes AA (4.7:1) */
   --on-accent: #ffffff;
@@ -58,6 +58,21 @@
     color-scheme: dark;
   }
 }
+/* The box's own screen reports no preference. It is dark, like the dashboard, not bright at night. */
+:root[data-theme="dark"] {
+  --paper: #1f1913;        /* warm brown, inspired by the boot splash */
+  --card: #2b241c;
+  --ink: #f6f1e7;
+  --soft: #b3b0a4;
+  --line: rgba(236, 233, 221, 0.12);
+  --hover: rgba(236, 233, 221, 0.07);
+  --accent-ink: #e8957a;
+  --track: rgba(236, 233, 221, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.28);
+  --shadow-up: 0 2px 4px rgba(0, 0, 0, 0.35), 0 16px 36px rgba(0, 0, 0, 0.4);
+  --bar: rgba(31, 25, 19, 0.8);
+  color-scheme: dark;
+}
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -74,7 +89,7 @@ button { font: inherit; color: inherit; }
 a { color: inherit; }
 
 /* Big, warm focus ring so a TV remote user always sees where they are. */
-:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; border-radius: 14px; }
+:focus-visible { outline: 4px solid var(--accent-ink); outline-offset: 3px; border-radius: 14px; }
 
 .skip {
   position: absolute; left: 16px; top: -60px; z-index: 20;

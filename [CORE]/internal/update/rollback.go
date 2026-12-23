@@ -32,6 +32,9 @@ func RequestRollback(p Paths) error {
 	return f.Close()
 }
 
+// Available reports ErrBusy while an update, rollback or restart is on its way.
+func Available(p Paths) error { return actionAvailable(p) }
+
 func actionAvailable(p Paths) error {
 	for _, file := range []string{p.Request, p.Rollback, p.Power} {
 		if file == "" {

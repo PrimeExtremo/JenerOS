@@ -102,7 +102,8 @@ assert.match(pack, /EUID == 0/);
 assert.match(pack, /touch usr\/lib\/clock-epoch[\s\S]*mkfs.ext4[\s\S]*debugfs .*ea_list .*security\.capability/);
 assert.match(pack, /mkfs.vfat -F 32 -n JENEROS/);
 const js = fs.readFileSync('[DASHBOARD]/setup.js', 'utf8');
-const scrub = js.slice(js.indexOf('const url = new URL(location.href)'), js.indexOf("$('codeField').hidden = false"));
+const from = js.indexOf('const url = new URL(location.href)');
+const scrub = js.slice(from, js.indexOf("$('codeField').hidden = false", from));
 let cleaned;
 new Function('location', 'history', scrub)({href:'https://green/setup?code=123456&keep=y&code=12#next'},
   {replaceState: (_, title, url) => { cleaned = url.href; }});

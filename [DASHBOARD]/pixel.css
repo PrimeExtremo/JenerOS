@@ -1,0 +1,79 @@
+/* The JenerDev family look, shared with jener.dev and JenerScouts: warm black,
+   pixel stars, ASCII models, Inter, and one word in orange italics. Loaded last. */
+@font-face { font-family: 'Inter'; src: url('fonts/inter-var.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+:root {
+  --display: 'Inter', -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --ui: 'Inter', -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace;
+  --accent-serif: Georgia, 'Times New Roman', 'DejaVu Serif', serif;
+}
+:root[data-theme="dark"] { --paper: #17130f; --card: #221c16; --ink: #fefbe8; --soft: #c4b9aa; --line: rgb(254 251 232 / 11%); }
+.desktop, .onboarding-page { font-family: var(--ui); }
+.desktop :is(h1, h2, h3, h4, time, .tile-name, .w-big, .w-mid, .lg-word), .onboarding-page :is(h1, h2, .page-title) { font-family: var(--display); }
+.desktop .home-greeting h1 { font-weight: 600; letter-spacing: -.045em; }
+.desktop :is(.w-big, .w-mid) { font-weight: 600; letter-spacing: -.045em; }
+.desktop .window-header :is(h2, h3) { font-weight: 600; letter-spacing: -.035em; }
+.onboarding-page .onboarding-card .page-title, .setup-page .setup-card .page-title { font-weight: 600; letter-spacing: -.04em; }
+
+/* One word per page, like "Your stuff lives at home." The colors stay readable
+   for large text on the page background in both themes. */
+.em { font-family: var(--accent-serif); font-style: italic; font-weight: 400; letter-spacing: -.03em; padding-right: .06em;
+  color: #e08a68; background: linear-gradient(100deg, #f0a78a, #d4673f); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+[data-theme="light"] .em { color: #a6492b; background-image: linear-gradient(100deg, #b9562f, #8f3c21); }
+@media (forced-colors: active) { .em { background: none; -webkit-text-fill-color: currentColor; } }
+
+/* Small labels look typed. */
+.desktop .home-greeting p, .desktop .apps-heading h2, .desktop .storage-eyebrow, .desktop .store-sidebar .section-caption {
+  font: 500 .75rem/1.4 var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+.desktop .home-greeting p, .desktop .apps-heading h2 { color: var(--accent-ink); opacity: 1; }
+
+/* ---------- pixel sky ---------- */
+.pixel-sky { position: fixed; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; image-rendering: pixelated; }
+[data-wallpaper="sky"] .pixel-sky { display: block; }
+[data-wallpaper="sky"] .desktop-wallpaper { animation: none; inset: 0; }
+[data-wallpaper="sky"] .desktop-wallpaper::after { background: radial-gradient(60% 55% at 82% 8%, rgb(217 119 87 / 20%), transparent 70%), radial-gradient(50% 45% at 6% 100%, rgb(217 119 87 / 9%), transparent 70%); animation: none; inset: 0; opacity: 1; }
+[data-wallpaper="sky"] .home-glow { opacity: .45; }
+[data-wallpaper="sky"] .wallpaper-shine { display: none; }
+.swatch-sky { background-color: #17130f; background-image: radial-gradient(#ede6da 1px, transparent 1.4px), radial-gradient(#d97757 1px, transparent 1.4px), radial-gradient(60% 60% at 85% 10%, rgb(217 119 87 / 45%), transparent); background-size: 17px 19px, 41px 29px, cover; background-position: 3px 5px, 20px 11px, 0 0; }
+.desktop .wallpaper-picker { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+
+/* ---------- models ---------- */
+canvas[data-model] { display: block; pointer-events: none; aspect-ratio: 1; }
+.home-model { position: fixed; z-index: -1; right: max(-2vw, calc(50vw - 780px)); bottom: -4vh; width: min(44vw, 66vh, 620px); opacity: .5;
+  -webkit-mask-image: radial-gradient(72% 72% at 55% 48%, #000 45%, transparent 100%); mask-image: radial-gradient(72% 72% at 55% 48%, #000 45%, transparent 100%); }
+[data-theme="light"] .home-model { opacity: .34; }
+.settings-body { position: relative; isolation: isolate; overflow: clip; }
+/* Cards cover the model behind them, so text never sits on top of characters. */
+[data-theme="dark"] .desktop .settings-body :is(.settings-card, .storage-create-card), [data-theme="dark"] .store-window :is(.store-tile, .store-panel, .store-list) { background: rgb(38 31 24 / 92%); }
+[data-theme="light"] .desktop .settings-body :is(.settings-card, .storage-create-card), [data-theme="light"] .store-window :is(.store-tile, .store-panel, .store-list) { background: rgb(255 253 248 / 92%); }
+.panel-model { position: absolute; z-index: -1; right: -26px; bottom: -34px; width: min(330px, 46%); opacity: .5; }
+[data-theme="light"] .panel-model { opacity: .3; }
+.side-model { width: 172px; margin: auto auto 0; opacity: .72; flex: none; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.onboarding-model { position: fixed; z-index: -1; right: max(-3vw, calc(50vw - 780px)); top: 50%; translate: 0 -50%; width: min(46vw, 78vh, 640px); opacity: .55;
+  -webkit-mask-image: radial-gradient(70% 70% at 50% 50%, #000 50%, transparent 100%); mask-image: radial-gradient(70% 70% at 50% 50%, #000 50%, transparent 100%); }
+[data-theme="light"] .onboarding-model { opacity: .35; }
+@media (min-width: 1100px) { .login-page .onboarding-card { margin-left: max(6vw, calc(50vw - 640px)); } }
+@media (max-height: 760px) and (min-width: 681px) { .side-model { display: none; } }
+@media (max-width: 680px), (max-height: 500px) and (max-width: 960px) {
+  /* Never past the edge: that would widen the whole page on a phone. */
+  .home-model { position: absolute; right: 0; top: 40px; bottom: auto; width: 180px; opacity: .26; }
+  .panel-model { width: 200px; right: 0; bottom: 0; opacity: .28; }
+  .side-model { display: none; }
+  /* Setup and sign-in are one full card on a phone, so the model sits inside its corner. */
+  .onboarding-model { display: none; }
+}
+/* The space between the password and the button on a tall phone. */
+@media (max-width: 680px) and (min-height: 740px) {
+  .login-page .onboarding-model { display: block; position: absolute; z-index: 1; right: 50%; top: auto; bottom: 108px; translate: 50% 0; width: min(62vw, 34dvh); }
+  .keyboard-open .login-page .onboarding-model { display: none; }
+}
+
+/* The splash is the same night sky. */
+.lg-splash { background: radial-gradient(circle at 50% 46%, #2a1f19 0, #15110e 70%); }
+/* These are nearly solid now, so blurring behind them would only cost power. */
+.store-window :is(.store-tile, .store-panel, .store-list) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Fingers need room: the edit buttons on widgets grow on touch screens. */
+@media (pointer: coarse), (max-width: 680px) {
+  .lg-controls .lg-remove, .lg-controls span button { width: 44px; height: 44px; border-radius: 22px; }
+}
+[data-wallpaper="sky"] .home-glow { animation: none; }

@@ -112,13 +112,19 @@ func (i *Identity) refresh(host string, ips []net.IP, now time.Time) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.cert != nil {
+		// Every new certificate makes browsers warn again and changes the
+		// fingerprint people compare. So a missing address (the router starts
+		// slower than the box) keeps the old one, and earlier addresses stay.
 		c := i.cert.Leaf
 		match := c.Subject.CommonName == host && len(c.DNSNames) == 2 && c.DNSNames[0] == host && c.DNSNames[1] == host+".local"
-		// Addresses can be missing for a while, for example when the router starts
-		// later than the box. That is no reason for a new browser warning.
 		for _, ip := range ips {
-			if !slices.ContainsFunc(c.IPAddresses, ip.Equal) {
-				match = false
+			match = match && hasIP(c.IPAddresses, ip)
+		}
+		if c.Subject.CommonName == host {
+			for _, ip := range c.IPAddresses {
+				if !hasIP(ips, ip) && len(ips) < 16 {
+					ips = append(ips[:len(ips):len(ips)], ip)
+				}
 			}
 		}
 		// A reboot without a working RTC can put us before NotBefore.
@@ -176,6 +182,10 @@ func (i *Identity) refresh(host string, ips []net.IP, now time.Time) error {
 	}
 	i.cert = &c
 	return nil
+}
+
+func hasIP(list []net.IP, want net.IP) bool {
+	return slices.ContainsFunc(list, want.Equal)
 }
 
 func (i *Identity) Fingerprint() string {

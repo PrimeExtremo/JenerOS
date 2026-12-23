@@ -57,8 +57,10 @@
         p.append(b);
       });
       document.body.append(p);
+      // Keep the choice now; only the repaint waits for the brush.
       let ok = true;
-      setTimeout(() => { ok = save(); }, 720);
+      try { localStorage.setItem('jeneros.desktop', JSON.stringify(prefs.value)); } catch { ok = false; }
+      setTimeout(save, 720);
       setTimeout(() => { p.remove(); busy = false; }, 1500);
       return ok;
     };
@@ -68,10 +70,17 @@
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   const num = id => { const m = /(\d+)%/.exec($(id)?.textContent || ''); return m ? Number(m[1]) : null; };
   function refresh() {
-    const now = new Date(), h = now.getHours();
+    // The clock setting decides the time of day, so the greeting matches the clock.
+    const zone = prefs?.value.timezone;
+    const h = Number(new Intl.DateTimeFormat('en', { hour: 'numeric', hourCycle: 'h23', ...(zone && zone !== 'local' ? { timeZone: zone } : {}) }).format(new Date()));
     const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     const owner = $('ownerName')?.textContent.trim();
-    put('homeGreeting', owner && owner !== 'Owner' ? `${part}, ${owner}` : part);
+    const named = owner && owner !== 'Owner' ? owner : '';
+    if ($('homeGreeting').textContent !== (named ? `${part}, ${named}` : part)) {
+      const em = document.createElement('em');
+      em.className = 'em'; em.textContent = named;
+      $('homeGreeting').replaceChildren(named ? `${part}, ` : part, ...(named ? [em] : []));
+    }
     put('homeDate', $('clockDate').textContent.replace(/, \d{4}$/, ''));
     document.querySelectorAll('[data-bar-from]').forEach(bar => { bar.style.width = (num(bar.dataset.barFrom) ?? 0) + '%'; });
     const disk = $('diskMeter').getAttribute('aria-valuenow');
@@ -96,7 +105,7 @@
   };
   toggle.addEventListener('click', () => showSearch(form.hidden));
   document.addEventListener('keydown', e => {
-    if (e.key === '/' && form.hidden && !document.activeElement?.matches('input, textarea, select') && !document.querySelector('dialog[open]')) showSearch(true);
+    if (e.key === '/' && form.hidden && !document.activeElement?.matches('input, textarea, select') && !document.querySelector('dialog[open]')) { e.preventDefault(); showSearch(true); }
     if (e.key === 'Escape' && !form.hidden && document.activeElement === $('appSearch') && !$('appSearch').value) { showSearch(false); toggle.focus(); }
   }, true);
 

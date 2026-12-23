@@ -18,6 +18,8 @@ for (const file of ['index.html', 'app.js', 'desktop.css', 'desktop-preferences.
   assert.ok(!data.includes('\r') && !data.startsWith('\uFEFF'), `${file}: use LF without BOM`);
   assert.ok(!/Zima|PeerDrop|ZVM|Network ID|Arvey/.test(data), `${file}: reference branding leaked`);
 }
+assert.match(fs.readFileSync('[DASHBOARD]/index.html', 'utf8'), /url=classic\.html#\/home/); assert.doesNotMatch(fs.readFileSync('[DASHBOARD]/index.html', 'utf8'), /<script/, 'the sample page never opens on a box');
+for (const page of ['screen', 'privacy']) assert.match(fs.readFileSync(`[DASHBOARD]/${page}.html`, 'utf8'), /data-theme="dark"[^]*desktop-preferences\.js[^]*style\.css/);
 const metricsContext = vm.createContext({ window: {} });
 vm.runInContext(fs.readFileSync('[DASHBOARD]/desktop-metrics.js', 'utf8'), metricsContext);
 const metrics = metricsContext.window.DesktopMetrics;
@@ -32,6 +34,8 @@ assert.equal(metrics.cpu(first, { ...next, cpuCounters: { total: 3000, idle: 500
 assert.equal(metrics.network(first, next, 'eth0').down, 10000);
 assert.equal(metrics.network(first, next, 'eth0').up, 2000);
 assert.equal(metrics.network(first, next, 'wlan0'), null);
+assert.equal(metrics.connection('ens160'), 'Wired connection'); assert.equal(metrics.connection('wlp2s0', ['eth0', 'wlp2s0']), 'Wi-Fi');
+assert.equal(metrics.connection('eth1', ['eth0', 'eth1']), 'Wired connection (eth1)'); assert.equal(metrics.connection('bond0'), 'bond0');
 assert.equal(metrics.network(next, first, 'eth0'), null);
 assert.equal(metrics.network(first, { ...next, uptimeSec: 200 }, 'eth0'), null, 'long disconnect starts a fresh graph');
 assert.equal(metrics.network(first, { ...next, network: [{ name: 'eth0', rxBytes: 0, txBytes: 0 }] }, 'eth0'), null);
@@ -51,7 +55,7 @@ function preferences(saved, blocked = false) {
 }
 assert.equal(preferences(null).dataset.theme, 'dark');
 assert.equal(preferences('{broken').dataset.theme, 'dark');
-assert.equal(preferences('null').dataset.wallpaper, 'ribbon');
+assert.equal(preferences('null').dataset.wallpaper, 'sky');
 const persisted = preferences(JSON.stringify({ theme: 'light', wallpaper: 'dune', timeFormat: '12', timezone: 'UTC', avatar: 'sage', widgets: { network: false } }));
 assert.equal(persisted.dataset.theme, 'light'); assert.equal(persisted.dataset.wallpaper, 'dune');
 assert.equal(persisted.prefs.value.widgets.network, false); assert.equal(persisted.prefs.value.widgets.clock, true);
@@ -82,7 +86,7 @@ const panels = ['general', 'storage', 'network', 'apps', 'account', 'power'].map
 const nav = panels.map(panel => { const el = new Element(); el.dataset.settings = panel.dataset.settingsPanel; return el; });
 const widgets = ['clock', 'system', 'storage', 'network'].map(name => { const el = new Element(); el.dataset.widget = name; return el; });
 const toggles = widgets.map(widget => { const el = new Element(); el.dataset.widgetToggle = widget.dataset.widget; return el; });
-const wallpaper = ['ribbon', 'dune', 'plain'].map(name => { const el = new Element(); el.value = name; return el; });
+const wallpaper = ['sky', 'ribbon', 'dune', 'plain'].map(name => { const el = new Element(); el.value = name; return el; });
 const avatar = ['orange', 'sage', 'clay'].map(name => { const el = new Element(); el.dataset.avatar = name; return el; });
 const collections = { '[data-settings-panel]': panels, '.settings-sidebar [data-settings]': nav, '[data-widget]': widgets, '[data-widget-toggle]': toggles, '[name="wallpaper"]': wallpaper, '.avatar-options [data-avatar]': avatar };
 const requests = [];
@@ -99,7 +103,7 @@ context.JenerSession = { fetch: (...args) => context.fetch(...args) };
 vm.runInContext(source.slice(0, source.indexOf('// ---------- start ----------')), context);
 const run = code => vm.runInContext(code, context);
 run('renderApps(SAMPLE_STORE)');
-assert.equal(element('homeTiles').children.length, 6);
+assert.equal(element('homeTiles').children.length, 4);
 assert.match(element('homeTiles').innerHTML, /Photos<\/span><span class="tile-status">Coming soon/);
 run('renderApps([{ id: "photos", name: "Photos", available: true, status: "not-installed" }])');
 assert.match(element('homeTiles').innerHTML, /Photos<\/span><span class="tile-status">Not installed/, 'an installable app is not "coming soon"');
@@ -111,7 +115,8 @@ run('openSettings("network")'); assert.equal(element('settingsWindow').open, tru
 assert.equal(panels.find(p => p.dataset.settingsPanel === 'network').hidden, false);
 assert.equal(panels.find(p => p.dataset.settingsPanel === 'general').hidden, true);
 run('openSettings("nonsense")'); assert.equal(element('settingsPageTitle').textContent, 'General');
-run('openApp("files")'); assert.match(element('appWindowNote').textContent, /coming soon/);
+let filesOpened = 0; context.JenerFiles = { open() { filesOpened++; } };
+run('openApp("files")'); assert.equal(filesOpened, 1, 'the Files tile opens Files');
 run('renderSystem({ hostname: "<script>bad</script>", cpus: 4, arch: "amd64", uptimeSec: 100, memTotalMB: 8192, memFreeMB: 4096, diskTotalB: 100e9, diskFreeB: 4e9, addresses: ["fd12::20"], network: [], sshStatus: "off" })');
 assert.equal(element('statMem').textContent, '50%'); assert.equal(element('diskHealth').textContent, 'Almost full');
 assert.ok(!element('facts').innerHTML.includes('<script>')); assert.match(element('deviceIP').textContent, /fd12/);

@@ -67,7 +67,7 @@ window.addEventListener('load', async () => {
         assert(rect(el).height >= 48 && parseFloat(getComputedStyle(el).fontSize) >= 16, 'Field size ' + el.id);
       }
     } else {
-      assert(document.querySelectorAll('.desktop-tile').length >= 6, 'Dashboard tiles');
+      assert(document.querySelectorAll('.desktop-tile').length >= 4, 'Dashboard tiles');
       document.querySelector('[data-settings="general"]').click(); await pause(450); sheet($('settingsWindow'));
       assert($('settingsWindow').scrollWidth <= $('settingsWindow').clientWidth + 1, 'Settings no overflow');
       $('closeSettings').click(); await pause(300);

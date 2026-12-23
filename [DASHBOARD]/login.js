@@ -17,6 +17,7 @@
     $('showPassword').setAttribute('aria-pressed', String(show));
   });
   $('loginForm').addEventListener('input', () => {
+    if (Date.now() < retryAt) return; // the wait stays readable while typing
     $('loginError').hidden = true;
     for (const id of ['loginUsername', 'loginPassword']) $(id).setAttribute('aria-invalid', 'false');
   });
@@ -40,9 +41,9 @@
         body: JSON.stringify({ username, password }), signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15000) : undefined });
       $('loginPassword').value = '';
       if (res.status === 429) {
-        const seconds = Math.min(60, Math.max(1, Number(res.headers.get('Retry-After')) || 60));
+        const seconds = Math.max(1, Number(res.headers.get('Retry-After')) || 60);
         retryAt = Date.now() + seconds * 1000;
-        setTimeout(() => { if (!pending) $('signIn').disabled = false; }, seconds * 1000);
+        setTimeout(() => { if (!pending) { $('signIn').disabled = false; $('loginError').hidden = true; } }, seconds * 1000);
       }
       if (!res.ok) {
         const data = await res.json();

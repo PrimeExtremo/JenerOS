@@ -98,7 +98,7 @@ window.addEventListener('load', async () => {
     // Keyboard/script click has no pointer gesture and must never be swallowed.
     $('Button').click(); await wait(); assert(clicks === settled + 1, 'Standalone activation unchanged');
     host.remove();
-    // Reproduce Claude's exact failing controls with the real setup handlers.
+    // Reproduce the exact failing controls with the real setup handlers.
     const consent = document.getElementById('acceptedPrivacy');
     consent.scrollIntoView({block:'center'}); await wait();
     const wasChecked = consent.checked;

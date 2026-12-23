@@ -16,6 +16,7 @@ import (
 	"github.com/PrimeExtremo/JenerOS/core/internal/api"
 	"github.com/PrimeExtremo/JenerOS/core/internal/auth"
 	"github.com/PrimeExtremo/JenerOS/core/internal/catalog"
+	"github.com/PrimeExtremo/JenerOS/core/internal/files"
 	"github.com/PrimeExtremo/JenerOS/core/internal/runtime"
 	"github.com/PrimeExtremo/JenerOS/core/internal/setup"
 	"github.com/PrimeExtremo/JenerOS/core/internal/storage"
@@ -27,6 +28,16 @@ func main() {
 	if len(os.Args) == 2 {
 		var run func(runtime.Paths) error
 		switch os.Args[1] {
+		case "files-prepare":
+			if err := files.Prepare(); err != nil {
+				log.Fatal(err)
+			}
+			return
+		case "files-serve":
+			if err := files.ServeHelper(); err != nil {
+				log.Fatal(err)
+			}
+			return
 		case "apps-prepare":
 			run = runtime.Prepare
 		case "apps-apply":
@@ -119,9 +130,10 @@ func main() {
 	mux := http.NewServeMux()
 	sessions := auth.New()
 	api.RegisterAuth(mux, sessions)
+	api.RegisterFiles(mux, "/run/jeneros-files.sock")
 	srv.Register(mux)
 	api.RegisterSSH(mux, access.DefaultPaths)
-	api.RegisterStorage(mux, storage.DefaultPaths)
+	api.RegisterStorage(mux, storage.DefaultPaths, srv.Steady)
 	var firstBoot *setup.Manager
 	if *setupEnabled {
 		paths := setup.DefaultPaths
@@ -143,7 +155,7 @@ func main() {
 		// dashboard could outlive an OS update. The files are small; skip caching.
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		if firstBoot != nil && (r.URL.Path == "/" || r.URL.Path == "/index.html") {
+		if firstBoot != nil && (r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/login" || r.URL.Path == "/login.html") {
 			done, err := firstBoot.Done()
 			if err != nil {
 				http.Error(w, "Could not read setup state.", 500)

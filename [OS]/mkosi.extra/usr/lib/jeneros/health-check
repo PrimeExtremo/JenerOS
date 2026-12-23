@@ -1,11 +1,12 @@
 #!/bin/sh
-# Passes once jenerd answers. Ordered before boot-complete.target, so a newly
+# Passes once jenerd answers and serves its pages. Ordered before boot-complete.target, so a newly
 # installed version is only marked "good" when the dashboard actually works.
 # If it fails on a counted boot (a fresh update), mark the boot bad and reboot:
 # systemd-boot then falls back to the previous version.
 i=0
 while [ "$i" -lt 30 ]; do
-    curl -sf --max-time 4 -o /dev/null http://127.0.0.1/api/system && exit 0
+    curl -sf --max-time 4 -o /dev/null http://127.0.0.1/api/system &&
+        curl -sf --max-time 4 -o /dev/null http://127.0.0.1/login && exit 0
     i=$((i + 1))
     sleep 2
 done

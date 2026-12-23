@@ -33,8 +33,13 @@ type response struct {
 
 type incusError int
 
-func (e incusError) Error() string { return fmt.Sprintf("App engine request failed (%d).", e) }
-func missing(err error) bool       { return errors.Is(err, incusError(404)) }
+func (e incusError) Error() string {
+	if e == 409 {
+		return "Something with this app's name already exists on your box, and JenerOS did not make it."
+	}
+	return fmt.Sprintf("The app engine could not do this (code %d). Try again, or restart your box.", int(e))
+}
+func missing(err error) bool { return errors.Is(err, incusError(404)) }
 
 func (c *client) call(ctx context.Context, method, path string, body any, out any) error {
 	var data []byte

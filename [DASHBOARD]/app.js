@@ -13,12 +13,10 @@ const SAMPLE_STORE = [
   { id: 'relay', name: 'Relay', upstream: 'AdGuard Home', tagline: 'Blocks ads and trackers for every device on your network.', status: 'not-installed' },
 ];
 const BUILTIN_TILES = [
-  { id: 'files', name: 'Files', icon: 'files', soon: 'Your folders, together in one place. File browsing is coming soon.' },
+  { id: 'files', name: 'Files', icon: 'files' },
   { id: 'catalog', name: 'App Store', icon: 'apps' },
   { id: 'settings', name: 'Settings', icon: 'system' },
   { id: 'photos', name: 'Photos', icon: 'photos', soon: 'A home for every memory. Photo browsing and backup are coming soon.' },
-  { id: 'backup', name: 'Backup', icon: 'backup', soon: 'Keep another copy of the things you love. Backup tools are coming soon.' },
-  { id: 'machines', name: 'Machines', icon: 'machines', soon: 'Room for another computer inside your box. Virtual machines are coming soon.' },
 ];
 // Motion helpers (.scratch/motion/BRIEF.md). Timing comes from the CSS tokens.
 // Every helper falls back to an instant change when animation is unavailable,
@@ -192,10 +190,12 @@ function renderNetwork(s) {
   const networks = Array.isArray(s.network) ? s.network : [];
   const selected = networks.find(n => n.addresses?.includes(s.addresses?.[0])) || networks[0];
   const name = selected?.name || '';
+  const label = n => DesktopMetrics.connection(n, networks.map(x => x.name));
   if (name !== graphInterface) { graphSamples = []; graphInterface = name; }
   const rates = name ? DesktopMetrics.network(previousSystem, s, name) : null;
   const shift = !!rates && graphSamples.length >= 48;
-  if (rates) graphSamples.push(rates); else graphSamples = [];
+  // After a hidden tab the first reading only sets a new starting point.
+  if (rates) graphSamples.push(rates); else if (!previousSystem || s.uptimeSec - previousSystem.uptimeSec <= 30) graphSamples = [];
   graphSamples = graphSamples.slice(-48);
   const scale = Math.max(1024, ...graphSamples.flatMap(p => [p.down, p.up]));
   $('networkDown').setAttribute('d', DesktopMetrics.graph(graphSamples, 'down', scale));
@@ -207,12 +207,12 @@ function renderNetwork(s) {
   const rate = bytes => bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB/s` : `${(bytes / 1000).toFixed(1)} KB/s`;
   $('downloadRate').textContent = rates ? rate(rates.down) : '—';
   $('uploadRate').textContent = rates ? rate(rates.up) : '—';
-  $('networkName').textContent = name || 'LAN';
+  $('networkName').textContent = name ? label(name) : 'LAN';
   $('graphScale').textContent = rates ? rate(scale) : 'KB/s';
   $('networkNote').textContent = demo ? 'Sample traffic · 5-second readings' : rates ? 'Live traffic · last 4 minutes' : name ? 'Waiting for the next reading' : 'Traffic readings unavailable';
-  $('graphTitle').textContent = rates ? `${demo ? 'Sample' : 'Live'} traffic on ${name}: download ${rate(rates.down)}, upload ${rate(rates.up)}` : 'Network traffic readings unavailable';
+  $('graphTitle').textContent = rates ? `${demo ? 'Sample' : 'Live'} traffic on ${label(name)}: download ${rate(rates.down)}, upload ${rate(rates.up)}` : 'Network traffic readings unavailable';
   $('connectionRows').innerHTML = networks.length
-    ? networks.map(n => `<div class="connection-row"><strong>${esc(n.name)}</strong><p>Connected · ${esc((n.addresses || []).join(' · '))}</p></div>`).join('')
+    ? networks.map(n => `<div class="connection-row"><strong>${esc(label(n.name))}</strong><p>Connected · ${esc((n.addresses || []).join(' · '))}</p></div>`).join('')
     : `<div class="connection-row"><strong>Home network</strong><p>${esc((s.addresses || []).join(' · ') || 'No home address yet')}${s.addresses?.length ? ' · Connection details unavailable' : ''}</p></div>`;
 }
 function renderSystem(s) {
@@ -319,6 +319,7 @@ function openCatalog() {
 function openApp(id) {
   if (id === 'settings') return openSettings('general');
   if (id === 'catalog') return openCatalog();
+  if (id === 'files') return JenerFiles.open();
   JenerUI.close($('settingsWindow'));
   const builtin = BUILTIN_TILES.find(t => t.id === id);
   const app = appCatalog.find(a => a.id === id);
@@ -345,6 +346,7 @@ function openSettings(page = 'general') {
     if (button.dataset.settings === page) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   });
   $('settingsPageTitle').textContent = titles[page];
+  $('panelModel').dataset.model = { storage: 'disk', network: 'globe', apps: 'apps', account: 'person', power: 'power' }[page] || 'j';
   if (page === 'storage' && window.JenerStorage) JenerStorage.load();
   JenerMotion.open(win);
   win.querySelector('.settings-scroll').scrollTop = 0;
@@ -398,7 +400,7 @@ $('sshToggle').addEventListener('change', async () => {
   } catch (err) { sshError = err.message || 'Could not reach your box. Please try again.'; }
   sshSubmitting = false; renderSSH();
 });
-// ---------- updates (polling logic by Codex) ----------
+// ---------- updates ----------
 let updateTimer, updateVersion, updateOnline = false, updateBusy = false;
 const rollback = JenerRollback.bind($('rollbackBtn'), message => { $('rollbackMessage').textContent = message; });
 const power = JenerPower.bind({ restart: $('powerRestart'), shutdown: $('powerShutdown') }, $('powerRecovery'), $('powerMessage'));
@@ -466,10 +468,12 @@ async function renderUpdate() {
     setUpdate(rollback.pending ? 'Starting the other installed version. Your box will restart.' : st === 'rebooting' ? `Restarting into JenerOS ${v}…` : st === 'installing' ? `Installing JenerOS ${v}. Your box restarts by itself.` : 'Starting the update…');
   } else if (av.noRelease) {
     setUpdate("You're on the newest version. No updates have been published yet.");
+  } else if (av.reason === 'unverified') {
+    setUpdate("The update server answered, but its files couldn't be verified. Nothing was installed. Try again later.");
   } else if (av.error) {
     setUpdate("Can't reach the update server. Check that the box is online, then try again.");
   } else if (av.version) {
-    setUpdate(`JenerOS ${av.version} is ready to install.`, av.version);
+    setUpdate(st === 'failed' ? `The last try didn't finish. You're still on ${u.current}, and you can try JenerOS ${av.version} again.` : `JenerOS ${av.version} is ready to install.`, av.version);
   } else if (st === 'failed') {
     setUpdate(`The update to ${u.status.version || 'the new version'} didn't install. You're still on ${u.current}.`);
   } else if (av.rolledBack) {
@@ -477,11 +481,13 @@ async function renderUpdate() {
   } else if (av.checked) {
     setUpdate(`You're up to date. Last checked ${new Date(av.checked).toLocaleString()}.`);
   } else {
-    setUpdate("You're on the newest version we know about.");
+    setUpdate("Your box hasn't checked for updates yet.");
   }
 }
 
 async function startUpdate() {
+  if (!updateOnline || updateBusy || rollback.pending) return;
+  if (window.JenerFiles && !await JenerFiles.ask({ title: 'Update now?', body: 'Your box downloads the new version and then restarts by itself. Apps stop for a few minutes.', yes: 'Update' })) return;
   if (!updateOnline || updateBusy || rollback.pending) return;
   updateBusy = true;
   setUpdate('Starting the update…');
@@ -649,8 +655,11 @@ renderPendingSystem(); setUpdate('Checking…');
 renderApps([]); route(); syncNotices(); pollSystem(); pollSSH(); renderUpdate(); restartNotices();
 // The load cascade plays once; later re-renders appear without it.
 setTimeout(() => document.body.classList.remove('is-arriving'), 700);
-(async () => {
-  try { renderApps(await getJSON('/api/store')); } catch { renderApps(SAMPLE_STORE); }
+(async function firstApps() {
+  try { renderApps(await getJSON('/api/store')); } catch (error) {
+    // Sample apps are for a page opened without a box. A real box is asked again.
+    if (previewFailure(error)) renderApps(SAMPLE_STORE); else setTimeout(firstApps, 5000);
+  }
 })();
 
 $('signOut').addEventListener('click', async () => {

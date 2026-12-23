@@ -53,6 +53,7 @@ U=/usr/lib/systemd/system
 want() { mkdir -p "$U/$2"; ln -sf "../$1" "$U/$2/$1"; }
 want avahi-daemon.service multi-user.target.wants
 want avahi-daemon.socket sockets.target.wants
+# jenerd.service pulls in jeneros-auth.socket and jeneros-files.socket via Wants=.
 want jenerd.service multi-user.target.wants
 want jeneros-firewall.service sysinit.target.wants
 want ssh.service multi-user.target.wants

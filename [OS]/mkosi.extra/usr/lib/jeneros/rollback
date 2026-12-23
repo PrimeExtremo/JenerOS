@@ -21,6 +21,10 @@ rm -f "$REQUEST"
 trap 'rm -f "$DIR/boot-entries.json"' EXIT
 bootctl --no-pager --json=short list > "$DIR/boot-entries.json" || fail 'Could not read the boot menu. Your box has not restarted.'
 entry=$(/usr/bin/jenerd rollback-entry < "$DIR/boot-entries.json") || fail 'No other bootable JenerOS version was found, or the boot menu is unclear. Your box has not restarted.'
+[ ! -e /run/jeneros/storage.request ] || fail 'Storage is still being changed. Try again when it finishes.'
+for unit in jeneros-storage-create jeneros-apps; do
+    [ "$(systemctl show -P ActiveState "$unit.service")" != activating ] || fail 'Your box is still busy. Try again when it finishes.'
+done
 bootctl set-oneshot "$entry" || fail 'Could not choose the other version. Your box has not restarted.'
 status rebooting 'Restarting into the other installed version.'
 if ! systemctl reboot; then

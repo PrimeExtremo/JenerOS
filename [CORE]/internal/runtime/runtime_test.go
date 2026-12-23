@@ -99,8 +99,8 @@ func TestBusyProgressDoesNotRefreshOldReadings(t *testing.T) {
 	cpu := 25.0
 	b, err := json.Marshal(Snapshot{
 		Updated: time.Now(), Sampled: time.Now().Add(-time.Minute),
-		Progress: Progress{Stage: "pulling"},
-		Apps:     []App{{ID: "tv", State: Running, CPU: &cpu, URL: "http://192.168.1.20:8096"}},
+		Progress: Progress{Stage: "pulling", App: "tv"},
+		Apps:     []App{{ID: "tv", State: Running, CPU: &cpu, URL: "http://192.168.1.20:8096"}, {ID: "notes", State: Running, CPU: &cpu, URL: "http://192.168.1.20:5230"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -111,5 +111,8 @@ func TestBusyProgressDoesNotRefreshOldReadings(t *testing.T) {
 	s, err := (&Incus{Paths: p}).Read()
 	if err != nil || !s.Available || s.Progress.Stage != "pulling" || s.Apps[0].State != "unknown" || s.Apps[0].CPU != nil || s.Apps[0].URL != "" {
 		t.Fatalf("old readings presented as current during install: %+v %v", s, err)
+	}
+	if a := s.Apps[1]; a.State != Running || a.URL == "" || a.CPU != nil {
+		t.Fatalf("another app's install hid a running app: %+v", a)
 	}
 }

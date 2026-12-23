@@ -53,14 +53,30 @@ func TestPower(t *testing.T) {
 	want("missing header", post("/api/power/restart", ""), 403)
 	rt.snap = runtime.Snapshot{Updated: time.Now(), Progress: runtime.Progress{Stage: "downloading"}}
 	want("app job", post("/api/power/shutdown", "1"), 409)
+	for _, path := range []string{"/api/update", "/api/update/rollback"} {
+		if got := post(path, "1"); got != 409 {
+			t.Fatalf("%s during an app job: %d", path, got)
+		}
+	}
 	rt.snap.Progress.Stage = "done"
 	storageBusy = true
 	want("storage job", post("/api/power/restart", "1"), 409)
+	for _, path := range []string{"/api/update", "/api/update/rollback"} {
+		if got := post(path, "1"); got != 409 {
+			t.Fatalf("%s while disks are formatted: %d", path, got)
+		}
+	}
 	storageBusy = false
 	if err := os.WriteFile(p.Request, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	want("update", post("/api/power/restart", "1"), 409)
+	started := false
+	res := httptest.NewRecorder()
+	s.Steady(func(http.ResponseWriter, *http.Request) { started = true })(res, httptest.NewRequest("POST", "/api/storage/create", nil))
+	if res.Code != 409 || started {
+		t.Fatalf("storage change during an update: %d", res.Code)
+	}
 	os.Remove(p.Request)
 	want("unknown action", post("/api/power/halt", "1"), 404)
 	for _, action := range []string{"restart", "shutdown"} {

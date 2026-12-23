@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"log"
 	"net"
 	"os"
 	"strconv"
@@ -96,7 +97,8 @@ func (w *worker) restoreAll(ctx context.Context) error {
 func (w *worker) restoreSaved(ctx context.Context, id string) error {
 	rec, err := readRecord(w.p, id)
 	if err != nil {
-		return err
+		log.Printf("saved app %s cannot be read: %v", id, err)
+		return nil // refresh shows it; the other apps still start
 	}
 	if rec.State != "installed" && rec.State != "stopped" {
 		return nil
@@ -136,7 +138,9 @@ func (w *worker) refresh(ctx context.Context) error {
 		id := strings.TrimSuffix(e.Name(), ".json")
 		rec, err := readRecord(w.p, id)
 		if err != nil {
-			return err
+			// One damaged record must not hide every other app.
+			w.snap.Apps = append(w.snap.Apps, App{ID: id, State: "error", Message: "This app's saved settings can't be read. Its files are still on your box."})
+			continue
 		}
 		a := App{ID: id, Pool: rec.Pool, Port: rec.Manifest.Web.Host, State: Stopped}
 		if rec.State == "removed" {
@@ -172,7 +176,7 @@ func (w *worker) refresh(ctx context.Context) error {
 				a.URL = "http://" + net.JoinHostPort(addresses[0], strconv.Itoa(a.Port))
 			}
 		} else if running > 0 {
-			a.State, a.Message = "error", "Only part of this app is running. Try Start or check its logs."
+			a.State, a.Message = "error", "Only part of this app is running. Try Stop, then Start."
 		}
 		if rec.State == "installing" || rec.State == "removing" {
 			a.State, a.Message = "error", "The install did not finish. Uninstall it before trying again. Your files will be kept."

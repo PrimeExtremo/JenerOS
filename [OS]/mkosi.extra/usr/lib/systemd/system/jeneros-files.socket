@@ -1,0 +1,14 @@
+[Unit]
+Description=JenerOS private Files socket
+DefaultDependencies=no
+Before=shutdown.target
+Conflicts=shutdown.target
+After=jenerd.service systemd-sysusers.service
+BindsTo=jenerd.service
+
+[Socket]
+ListenStream=/run/jeneros-files.sock
+SocketMode=0660
+SocketUser=root
+SocketGroup=jeneros-files-api
+RemoveOnStop=yes

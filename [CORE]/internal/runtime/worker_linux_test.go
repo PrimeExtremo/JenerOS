@@ -256,6 +256,22 @@ func TestReinstallPinsTheSameTag(t *testing.T) {
 			t.Fatalf("%s became %s", saved, got)
 		}
 	}
+	c, err := catalog.Load(p.Catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withdrawn := 0
+	for _, m := range c.Apps() {
+		if !m.Available {
+			withdrawn++
+			if err := pinImages(p, &record{Manifest: m}); !errors.Is(err, ErrNotImplemented) {
+				t.Fatalf("%s could be reinstalled after it was withdrawn: %v", m.ID, err)
+			}
+		}
+	}
+	if withdrawn == 0 {
+		t.Fatal("no withdrawn app to test with")
+	}
 }
 
 func TestDataPathRejectsSymlink(t *testing.T) {

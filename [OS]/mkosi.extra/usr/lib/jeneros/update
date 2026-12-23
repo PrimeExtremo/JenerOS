@@ -6,24 +6,41 @@ set -u
 SYSUPDATE=/usr/lib/systemd/systemd-sysupdate
 DIR=/run/jeneros-update
 mkdir -p "$DIR"
-# The same root-owned lock protects updates and manual slot switching.
-exec 9>"$DIR/action.lock"
-if ! flock -n 9; then
-    rm -f /run/jeneros/update.request /run/jeneros/check.request
-    exit 1
-fi
-
 write() { # file json
     printf "%s\n" "$2" > "$DIR/$1.tmp" && mv "$DIR/$1.tmp" "$DIR/$1"
 }
 status() { # state version
     write status.json "{\"state\":\"$1\",\"version\":\"$2\",\"time\":\"$(date -Is)\"}"
 }
+# Storage and app jobs must never be cut off by our restart.
+working() {
+    [ -e /run/jeneros/storage.request ] && return 0
+    for unit in jeneros-storage-create jeneros-apps; do
+        [ "$(systemctl show -P ActiveState "$unit.service")" = activating ] && return 0
+    done
+    return 1
+}
+# systemd runs this after "apply" ended in any way, also when it was killed.
+if [ "${1:-}" = ended ]; then
+    grep -qs '"state":"installing"' "$DIR/status.json" && status failed "$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$DIR/status.json")"
+    exit 0
+fi
+request=/run/jeneros/check.request
+[ "${1:-}" = apply ] && request=/run/jeneros/update.request
+
+# The same root-owned lock protects updates and manual slot switching. Wait for a
+# check that is already running, so pressing Update at that moment still counts.
+exec 9>"$DIR/action.lock"
+if ! flock -w 120 9; then
+    rm -f "$request"
+    [ "${1:-}" = apply ] && status failed ""
+    exit 1
+fi
 
 # check-new exits 1 both for "nothing newer" and "server unreachable";
 # list only fails when the update source can't be read.
 if ! "$SYSUPDATE" list >/dev/null 2>&1; then
-    rm -f /run/jeneros/update.request /run/jeneros/check.request
+    rm -f "$request"
     # A reachable server answering 404 means nothing is published yet, not an error.
     url=$(sed -n 's/^Path=\(https\?:.*\)/\1/p' /usr/lib/sysupdate.d/*.transfer 2>/dev/null | head -n1)
     code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 15 "${url%/}/SHA256SUMS" 2>/dev/null)
@@ -32,7 +49,12 @@ if ! "$SYSUPDATE" list >/dev/null 2>&1; then
         [ "${1:-}" = apply ] && status uptodate ""
         exit 0
     fi
-    write available.json "{\"error\":\"Can't reach the update server\",\"checked\":\"$(date -Is)\"}"
+    if [ "$code" = 200 ]; then
+        # It answered, but the list is damaged or not signed by JenerOS.
+        write available.json "{\"error\":\"The update could not be verified\",\"reason\":\"unverified\",\"checked\":\"$(date -Is)\"}"
+    else
+        write available.json "{\"error\":\"Can't reach the update server\",\"checked\":\"$(date -Is)\"}"
+    fi
     [ "${1:-}" = apply ] && status failed ""
     exit 1
 fi
@@ -47,14 +69,21 @@ check)
 apply)
     rm -f /run/jeneros/update.request
     if [ -z "$new" ]; then status uptodate ""; exit 0; fi
+    # Never leave "installing" behind: it would block every later try.
+    trap 'status failed "$new"; exit 1' HUP INT TERM
     status installing "$new"
-    if "$SYSUPDATE" update; then
-        status rebooting "$new"
-        systemctl reboot
-    else
-        status failed "$new"
-        exit 1
+    if ! "$SYSUPDATE" update; then status failed "$new"; exit 1; fi
+    tries=0
+    while working; do
+        tries=$((tries + 1))
+        [ "$tries" -le 300 ] || { status failed "$new"; exit 1; }
+        sleep 5
+    done
+    if status rebooting "$new" && systemctl reboot; then
+        exit 0
     fi
+    status failed "$new"
+    exit 1
     ;;
 *)
     echo "usage: update check|apply" >&2

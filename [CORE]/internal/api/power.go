@@ -17,23 +17,52 @@ var errStorageBusy = errors.New("Storage is still being created. Please wait unt
 // It ends by itself, so a restart that fails does not block the box for good.
 func (s *Server) leaving() bool { return time.Since(s.powerAt) < 2*time.Minute }
 
+// restartBlocked lists the work a restart would cut off. Power, updates and going
+// back to the other version all restart the box, so they share it.
+func (s *Server) restartBlocked() error {
+	if s.leaving() {
+		return errRestarting
+	}
+	apps, err := s.rt.Read()
+	// A job that stopped reporting must not block the restart that would fix it.
+	if err == nil && runtime.Active(apps.Progress.Stage) && time.Since(apps.Updated) < 45*time.Minute {
+		return errAppsBusy
+	}
+	if s.StorageBusy != nil && s.StorageBusy() {
+		return errStorageBusy
+	}
+	return nil
+}
+
+// Steady runs a change only while no update or restart is on its way. It holds
+// the same lock, so neither can slip in between the check and the change.
+func (s *Server) Steady(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.actionMu.Lock()
+		defer s.actionMu.Unlock()
+		err := update.Available(s.updates)
+		if s.leaving() {
+			err = errRestarting
+		}
+		if err != nil {
+			code := http.StatusInternalServerError
+			if errors.Is(err, update.ErrBusy) || errors.Is(err, errRestarting) {
+				code = http.StatusConflict
+			}
+			writeError(w, code, err)
+			return
+		}
+		next(w, r)
+	}
+}
+
 // power is protected by OwnerOnly at the production mux boundary.
 func (s *Server) power(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s.actionMu.Lock()
 		defer s.actionMu.Unlock()
-		if s.leaving() {
-			writeError(w, http.StatusConflict, errRestarting)
-			return
-		}
-		apps, err := s.rt.Read()
-		// A job that stopped reporting must not block the restart that would fix it.
-		if err == nil && runtime.Active(apps.Progress.Stage) && time.Since(apps.Updated) < 45*time.Minute {
-			writeError(w, http.StatusConflict, errAppsBusy)
-			return
-		}
-		if s.StorageBusy != nil && s.StorageBusy() {
-			writeError(w, http.StatusConflict, errStorageBusy)
+		if err := s.restartBlocked(); err != nil {
+			writeError(w, http.StatusConflict, err)
 			return
 		}
 		if err := update.RequestPower(s.updates, action); err != nil {

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -59,6 +61,19 @@ func TestRestoreAllDoesNotWaitForABrokenApp(t *testing.T) {
 	}}
 	if err := w.restoreAll(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.Private, "recipes.json"), []byte("{damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.refresh(context.Background()); err != nil {
+		t.Fatalf("one damaged record hid every app: %v", err)
+	}
+	shown := map[string]App{}
+	for _, a := range w.snap.Apps {
+		shown[a.ID] = a
+	}
+	if shown["notes"].State != Running || shown["recipes"].State != "error" || shown["recipes"].Message == "" {
+		t.Fatalf("wrong app list: %+v", shown)
 	}
 	good, _ := readRecord(p, "notes")
 	bad, _ := readRecord(p, "music")

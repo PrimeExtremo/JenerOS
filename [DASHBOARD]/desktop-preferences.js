@@ -1,10 +1,10 @@
 // Paint saved appearance before styles load. Blocked browser storage is fine.
 window.DesktopPreferences = (() => {
-  const defaults = { theme: 'dark', wallpaper: 'ribbon', timezone: 'local', timeFormat: '24', avatar: 'orange', widgets: { clock: true, system: true, storage: true, network: true } };
+  const defaults = { theme: 'dark', wallpaper: 'sky', timezone: 'local', timeFormat: '24', avatar: 'orange', widgets: { clock: true, system: true, storage: true, network: true } };
   let saved;
   try { saved = JSON.parse(localStorage.getItem('jeneros.desktop')); } catch { /* Use defaults. */ }
   const value = { ...defaults, widgets: { ...defaults.widgets } };
-  for (const [key, allowed] of Object.entries({ theme: ['dark', 'light'], wallpaper: ['ribbon', 'dune', 'plain'], timeFormat: ['24', '12'], avatar: ['orange', 'sage', 'clay'] })) {
+  for (const [key, allowed] of Object.entries({ theme: ['dark', 'light'], wallpaper: ['sky', 'ribbon', 'dune', 'plain'], timeFormat: ['24', '12'], avatar: ['orange', 'sage', 'clay'] })) {
     if (allowed.includes(saved?.[key])) value[key] = saved[key];
   }
   if (typeof saved?.timezone === 'string') {

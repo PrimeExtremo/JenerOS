@@ -76,6 +76,10 @@ func TestSetupRequiresCodeAndHeader(t *testing.T) {
 			if res.Code != 403 {
 				t.Fatalf("got %d, want 403", res.Code)
 			}
+			// The page asks for a new code only when the code was the problem.
+			if got := strings.Contains(res.Body.String(), `"reason":"code"`); got != (tc != "missing header") {
+				t.Fatalf("reason: %s", res.Body.String())
+			}
 			if _, err := os.Stat(p.Request); !os.IsNotExist(err) {
 				t.Fatal("unauthorized request queued")
 			}
@@ -223,7 +227,30 @@ func TestCardSetupInfo(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(body, "\"cardSetup\":true") || strings.Contains(body, req.Code) {
 		t.Fatal("expected only the card hint")
 	}
+	wrong := req
+	wrong.Code = "000000"
+	if res := setupPost(t, mux, wrong, true); res.Code != http.StatusForbidden || !strings.Contains(res.Body.String(), "JENEROS-SETUP.txt") || !strings.Contains(res.Body.String(), `"reason":"code"`) {
+		t.Fatal("a wrong code must point to the card file", res.Code, res.Body.String())
+	}
 	if res := setupPost(t, mux, req, true); res.Code != http.StatusAccepted || strings.Contains(res.Body.String(), req.Code) {
 		t.Fatal("expected private card pairing", res.Code)
+	}
+}
+
+func TestRightCodeIsNotLimited(t *testing.T) {
+	mux, _, req := setupFixture(t)
+	req.Username = "Not Allowed"
+	for i := 1; i <= 8; i++ {
+		if res := setupPost(t, mux, req, true); res.Code != http.StatusBadRequest {
+			t.Fatalf("correction %d: got %d, want 400: %s", i, res.Code, res.Body.String())
+		}
+	}
+}
+
+func TestWaitText(t *testing.T) {
+	for d, want := range map[time.Duration]string{0: "a minute", time.Minute: "a minute", 61 * time.Second: "2 minutes", 16 * time.Minute: "16 minutes"} {
+		if got := waitText(d); got != want {
+			t.Errorf("%v: %q", d, got)
+		}
 	}
 }

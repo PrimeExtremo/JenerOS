@@ -21,6 +21,6 @@ Regenerate from the repository root with Node (no packages):
 node '[BRAND]/wallpapers/regenerate.cjs'
 ```
 
-Claude can export each SVG to PNG on the build VM at its declared dimensions,
-with PNG output directed to `S:\[VMs]\...` outside this repo. For exact placement,
+Export each SVG to PNG on the build VM at its declared dimensions,
+with PNG output outside this repo. For exact placement,
 use the matching native display resolution and no crop or span mode.

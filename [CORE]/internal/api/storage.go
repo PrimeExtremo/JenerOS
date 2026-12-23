@@ -11,11 +11,12 @@ import (
 )
 
 // RegisterStorage is protected by OwnerOnly at the production mux boundary.
-func RegisterStorage(mux *http.ServeMux, paths storage.Paths) {
-	registerStorage(mux, paths, storage.Discover, storage.Inventory)
+// steady refuses new work while the box updates or restarts (Server.Steady).
+func RegisterStorage(mux *http.ServeMux, paths storage.Paths, steady func(http.HandlerFunc) http.HandlerFunc) {
+	registerStorage(mux, paths, storage.Discover, storage.Inventory, steady)
 }
 
-func registerStorage(mux *http.ServeMux, paths storage.Paths, discover func(context.Context, storage.Paths) ([]storage.Disk, error), inventory func(storage.Paths) (storage.Info, error)) {
+func registerStorage(mux *http.ServeMux, paths storage.Paths, discover func(context.Context, storage.Paths) ([]storage.Disk, error), inventory func(storage.Paths) (storage.Info, error), steady func(http.HandlerFunc) http.HandlerFunc) {
 	var mu sync.Mutex
 	mux.HandleFunc("GET /api/storage", func(w http.ResponseWriter, r *http.Request) {
 		info, err := inventory(paths)
@@ -25,7 +26,7 @@ func registerStorage(mux *http.ServeMux, paths storage.Paths, discover func(cont
 		}
 		writeJSON(w, 200, info)
 	})
-	mux.HandleFunc("POST /api/storage/create", sameSite(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/storage/create", sameSite(steady(func(w http.ResponseWriter, r *http.Request) {
 		var req storage.Request
 		if err := storage.Decode(http.MaxBytesReader(w, r.Body, 16384), &req); err != nil {
 			writeError(w, 400, err)
@@ -54,5 +55,26 @@ func registerStorage(mux *http.ServeMux, paths storage.Paths, discover func(cont
 			return
 		}
 		writeJSON(w, 202, storage.Status{ID: job.ID, Name: job.Name, State: "queued", Message: "Waiting to begin…"})
-	}))
+	})))
+	mux.HandleFunc("POST /api/storage/clear", sameSite(steady(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Name string `json:"name"`
+		}
+		if err := storage.Decode(http.MaxBytesReader(w, r.Body, 16384), &req); err != nil {
+			writeError(w, 400, err)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		job, err := storage.QueueClear(paths, req.Name)
+		if err != nil {
+			code := 409
+			if errors.Is(err, storage.ErrUnavailable) {
+				code = 503
+			}
+			writeError(w, code, err)
+			return
+		}
+		writeJSON(w, 202, storage.Status{ID: job.ID, Name: job.Name, State: "queued", Message: "Waiting to begin…"})
+	})))
 }

@@ -16,7 +16,7 @@
   --lg-spec: rgb(255 255 255 / 95%);
   --lg-track: rgb(31 25 19 / 12%);
   --lg-chip: rgb(31 25 19 / 8%);
-  --lg-win: rgb(246 241 231 / 72%);
+  --lg-win: rgb(246 241 231 / 92%);
   --lg-card: rgb(255 255 255 / 45%);
   --lg-shade: 0 10px 28px rgb(80 50 25 / 12%);
 }
@@ -64,6 +64,7 @@
 .desktop .desktop-search { display: flex; align-items: center; gap: 10px; width: min(520px, 100%); min-height: 48px; padding: 0 18px; border-radius: 24px; box-sizing: border-box; }
 .desktop .desktop-search[hidden] { display: none; }
 .desktop-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; }
+.desktop-search:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 
 /* ---------- widgets ---------- */
 .desktop .widgets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 210px; gap: 18px; align-self: stretch; }
@@ -172,7 +173,7 @@
 .desktop .lg-sheet .window-header h2 { font-weight: 800; font-size: 24px; }
 .lg-sheet .widget-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
 .lg-wcard { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 22px; background: rgb(255 255 255 / 7%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%); cursor: pointer; }
-.lg-wcard:focus-within { outline: 3px solid #d97757; outline-offset: 2px; }
+.lg-wcard:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 .lg-wname { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; }
 .lg-wname svg { width: 26px; height: 26px; fill: none; stroke: currentColor; }
 .lg-wdesc { min-height: 32px; font-size: 12px; opacity: .72; }
