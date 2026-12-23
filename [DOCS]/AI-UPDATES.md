@@ -1193,3 +1193,13 @@ Codex synced classic.html, store.js, store.css, home.css and glass-os.css to the
 - Phone Settings shows all five sections, and long device names, empty Screenshots sections and the first-account note read better.
 - README now separates what works in the 0.4.2 download from what is built for the next version. BUILD-VM.md, ROADMAP.md and OS-PLAN.md are up to date.
 - Known gap: installed apps stay on the version they were installed with. There is no app update button yet.
+
+## 2026-12-23 | Review of updates, releases, identity and app records
+
+- Pressing Update while the box is checking for updates now waits its turn. A failed restart, an interrupted install or files that can't be verified are reported, and can be tried again without a restart.
+- A new version only counts as healthy when its pages load too, not just its data.
+- A release build refuses deliberate breakage and unknown RELEASE values. A build with a test login key is never signed and never goes to the release folder. Console sign-in without a password is off unless it is a dev build.
+- The box keeps its security certificate when the network starts late or an address goes away, so browsers don't warn again for no reason.
+- One damaged app record no longer hides the other apps, and an app withdrawn from the store can't be reinstalled from saved settings.
+- Kept on purpose: sign-in limits count single addresses, also for IPv6, because all devices in a home share one IPv6 range. Apps may use each other's published ports.
+- Known gap: if creating storage fails after a disk was formatted, the dashboard can't clear that disk or name yet.
