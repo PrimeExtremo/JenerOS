@@ -32,13 +32,14 @@
     $('storageOverview').innerHTML = `<article class="settings-card storage-bays-card"><div><h4>Disks</h4><p class="muted">${disks.length} connected</p></div>${disks.length ? `<ul class="storage-bays" aria-label="Connected disks">${disks.map(d =>
       `<li class="storage-bay occupied">${diskArt()}<strong>${esc(d.path.replace('/dev/', ''))}</strong><small>${d.system ? 'System' : size(d.size)}</small></li>`).join('')}</ul>` : '<p class="muted">No disks found.</p>'}</article>
     ${pools.length ? pools.map(p => {
+      if (p.state === 'incomplete') return `<article class="settings-card storage-pool"><div class="setting-row"><h4>${esc(p.name)}</h4><span>${busy() ? 'In progress' : 'Not finished'}</span></div><p class="setting-help">${busy() ? 'Your box is working on this storage.' : 'Setting this up did not finish, so it holds no files. Clear it to use its name and disks again.'}</p>${busy() ? '' : `<button class="pill" data-storage-clear="${esc(p.name)}">Clear and start over</button>`}</article>`;
       const used = Math.max(0, p.total - p.free), percent = p.total ? Math.min(100, used / p.total * 100) : 0;
       return `<article class="settings-card storage-pool"><div class="setting-row"><h4>${esc(p.name)}</h4><span>${p.mounted ? size(p.free) + ' free' : 'Needs attention'}</span></div><span class="meter meter-wide" role="meter" aria-label="${esc(p.name)} space used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><i style="transform:scaleX(${percent / 100})"></i></span><p class="setting-help">${p.mounted ? `${size(used)} used of ${size(p.total)}` : 'This storage is not connected. Its files have not been changed.'}</p></article>`;
     }).join('') : '<article class="settings-card storage-pool"><div class="setting-row"><h4>Your storage</h4><span>No pools yet</span></div><span class="meter meter-wide"><i></i></span><p class="setting-help">Create storage below to make room for your files.</p></article>'}
     ${info.status?.state ? `<article class="settings-card"><div class="setting-row"><div><h4>${esc(info.status.name || 'Storage')}</h4><p class="setting-help">${esc(info.status.message)}</p></div><button class="pill" data-storage-resume>View progress</button></div></article>` : ''}`;
     $('storageDevices').textContent = disks.filter(d => d.system).map(d => `${d.model || 'System'} · ${d.path} · ${size(d.size)}`).join(' / ') || 'The system disk could not be identified. Creation stays off until disk checks pass.';
     $('createStorage').disabled = !info.available || busy();
-    $('storageAvailability').textContent = !info.available ? 'Open Storage on your JenerOS box after setup to create a pool.' : busy() ? 'Storage is being created. You can keep using your box.' : `${eligible().length} empty disk${eligible().length === 1 ? '' : 's'} ready. Disks with data stay out of the selection.`;
+    $('storageAvailability').textContent = !info.available ? 'Open Storage on your JenerOS box after setup to create a pool.' : busy() ? 'Your box is working on your storage. You can keep using it.' : `${eligible().length} empty disk${eligible().length === 1 ? '' : 's'} ready. Disks with data stay out of the selection.`;
   }
   function schedule() {
     clearTimeout(timer);
@@ -144,12 +145,29 @@
       uncertain = true; step = 'progress'; render();
     } finally { sending = false; if (step === 'summary') updateSummary(); overview(); schedule(); }
   }
+  // The box only clears storage that was never ready, and refuses if it holds files.
+  async function clear(name) {
+    if (busy()) return;
+    let problem = '';
+    sending = true;
+    try {
+      const res = await JenerSession.fetch('/api/storage/clear', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-JenerOS': '1' }, body: JSON.stringify({ name }), signal: timeout(15000) });
+      if (!res.ok) problem = (await res.json().catch(() => ({}))).error || 'Could not clear this storage. Please try again.';
+    } catch { problem = 'Could not reach your box. Refresh to see if it was cleared.'; }
+    sending = false;
+    await load();
+    if (problem) $('storageAvailability').textContent = problem;
+  }
   function close() { if (!sending) motion().close(win); }
   $('createStorage').addEventListener('click', () => open());
   $('refreshStorage').addEventListener('click', load);
   $('closeStorage').addEventListener('click', close);
   win.addEventListener('cancel', event => { event.preventDefault(); close(); });
-  $('storageOverview').addEventListener('click', event => { if (event.target.closest('[data-storage-resume]')) open(true); });
+  $('storageOverview').addEventListener('click', event => { 
+    if (event.target.closest('[data-storage-resume]')) open(true);
+    const unfinished = event.target.closest('[data-storage-clear]');
+    if (unfinished) { unfinished.disabled = true; clear(unfinished.dataset.storageClear); }
+  });
   $('storageBack').addEventListener('click', () => { if (sending) return; erase = false; step = step === 'summary' ? 'disks' : step === 'disks' ? 'compare' : 'choice'; render(); });
   $('storageNext').addEventListener('click', () => {
     if (step === 'progress') return close();

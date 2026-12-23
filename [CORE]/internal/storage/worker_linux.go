@@ -2,12 +2,14 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -127,6 +129,9 @@ func apply(p Paths, ops workerOps) (err error) {
 	defer func() {
 		if err != nil {
 			status.State, status.Message = "failed", "Storage could not be created. "+err.Error()+" Check the disks before trying again."
+			if job.Clear {
+				status.Message = "The unfinished storage could not be cleared. " + err.Error()
+			}
 			err = errors.Join(err, atomicJSON(p.Status, status))
 		}
 		// Consume even rejected requests so the path unit cannot spin forever.
@@ -167,6 +172,13 @@ func apply(p Paths, ops workerOps) (err error) {
 	if _, err := ops.run(ctx, "udevadm", "settle", "--timeout=10"); err != nil {
 		return err
 	}
+	if job.Clear {
+		if err := clearUnfinished(ctx, p, job.Name, ops); err != nil {
+			return err
+		}
+		status.State, status.Message, status.Percent = "done", "The unfinished storage is cleared. You can use its name and disks again.", 100
+		return atomicJSON(p.Status, status)
+	}
 	disks, err := ops.discover(ctx, p)
 	if err != nil {
 		return err
@@ -185,14 +197,16 @@ func apply(p Paths, ops workerOps) (err error) {
 	if err := os.MkdirAll(p.Records, 0o755); err != nil {
 		return err
 	}
-	pool := Pool{Name: job.Name, Profile: job.Profile, Path: filepath.Join(p.Pools, job.Name), State: "incomplete"}
-	unitBytes, err := ops.run(ctx, "systemd-escape", "--path", "--suffix=mount", pool.Path)
+	// The ID is on record before any disk is formatted, so an interrupted
+	// creation can later be cleared from exactly the disks it formatted.
+	id, err := newUUID()
 	if err != nil {
 		return err
 	}
-	unitName := strings.TrimSpace(string(unitBytes))
-	if unitName == "" || filepath.Base(unitName) != unitName || !strings.HasSuffix(unitName, ".mount") {
-		return errors.New("Invalid mount unit name.")
+	pool := Pool{Name: job.Name, Profile: job.Profile, UUID: id, Path: filepath.Join(p.Pools, job.Name), State: "incomplete"}
+	unitName, err := mountUnit(ctx, pool.Path, ops)
+	if err != nil {
+		return err
 	}
 	unitPath := filepath.Join(p.Units, unitName)
 	if _, err := os.Lstat(unitPath); !errors.Is(err, os.ErrNotExist) {
@@ -267,7 +281,7 @@ func apply(p Paths, ops workerOps) (err error) {
 	if err := atomicJSON(p.Status, status); err != nil {
 		return err
 	}
-	args := append([]string{"-d", job.Profile, "-m", job.Profile, "-L", job.Name}, job.Disks...)
+	args := append([]string{"-d", job.Profile, "-m", job.Profile, "-L", job.Name, "-U", pool.UUID}, job.Disks...)
 	if _, err := ops.run(ctx, "mkfs.btrfs", args...); err != nil {
 		return err
 	}
@@ -275,12 +289,8 @@ func apply(p Paths, ops workerOps) (err error) {
 	if err != nil {
 		return err
 	}
-	pool.UUID = strings.TrimSpace(string(uuid))
-	if !regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`).MatchString(pool.UUID) {
+	if strings.TrimSpace(string(uuid)) != pool.UUID {
 		return errors.New("Could not identify the new filesystem.")
-	}
-	if err := atomicJSON(recordPath, pool); err != nil {
-		return err
 	}
 	status.Message, status.Percent = "Connecting your storage…", 75
 	if err := atomicJSON(p.Status, status); err != nil {
@@ -313,7 +323,7 @@ func apply(p Paths, ops workerOps) (err error) {
 	if _, err := ops.run(ctx, "systemctl", "start", unitName); err != nil {
 		return err
 	}
-	for _, dir := range []string{"Photos", "Files", "Media", "Backups", ".jeneros"} {
+	for _, dir := range poolDirs {
 		if err := os.Mkdir(filepath.Join(pool.Path, dir), 0o755); err != nil {
 			return err
 		}
@@ -324,6 +334,127 @@ func apply(p Paths, ops workerOps) (err error) {
 	}
 	status.State, status.Message, status.Percent = "done", "Your storage is ready.", 100
 	return atomicJSON(p.Status, status)
+}
+
+func newUUID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
+}
+
+func mountUnit(ctx context.Context, path string, ops workerOps) (string, error) {
+	b, err := ops.run(ctx, "systemd-escape", "--path", "--suffix=mount", path)
+	if err != nil {
+		return "", err
+	}
+	name := strings.TrimSpace(string(b))
+	if name == "" || filepath.Base(name) != name || !strings.HasSuffix(name, ".mount") {
+		return "", errors.New("Invalid mount unit name.")
+	}
+	return name, nil
+}
+
+var poolDirs = []string{"Photos", "Files", "Media", "Backups", ".jeneros"}
+
+// onlyEmptyFolders accepts a missing folder, or one holding at most the empty
+// folders that creation itself makes.
+func onlyEmptyFolders(path string) error {
+	entries, err := os.ReadDir(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !slices.Contains(poolDirs, e.Name()) {
+			return errors.New("It holds files, so nothing was changed.")
+		}
+		inside, err := os.ReadDir(filepath.Join(path, e.Name()))
+		if err != nil {
+			return err
+		}
+		if len(inside) != 0 {
+			return errors.New("It holds files, so nothing was changed.")
+		}
+	}
+	return nil
+}
+
+// clearUnfinished frees the name and disks of a creation that never became
+// ready. Only a disk carrying this creation's own filesystem ID is wiped. The
+// record goes last, so an interrupted cleanup can be run again.
+func clearUnfinished(ctx context.Context, p Paths, name string, ops workerOps) error {
+	pool, err := unfinished(p, name)
+	if err != nil {
+		return err
+	}
+	unitName, err := mountUnit(ctx, pool.Path, ops)
+	if err != nil {
+		return err
+	}
+	unitPath := filepath.Join(p.Units, unitName)
+	_, err = os.Lstat(unitPath)
+	hasUnit := err == nil
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if hasUnit {
+		// Connect it when possible, only to see that it is empty.
+		_, _ = ops.run(ctx, "systemctl", "start", unitName)
+	}
+	if err := onlyEmptyFolders(pool.Path); err != nil {
+		return err
+	}
+	if hasUnit {
+		if _, err := ops.run(ctx, "systemctl", "stop", unitName); err != nil {
+			return err
+		}
+	}
+	// Never recursive: this fails if the filesystem is still mounted.
+	if err := os.Remove(pool.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if pool.UUID != "" {
+		disks, err := ops.discover(ctx, p)
+		if err != nil {
+			return err
+		}
+		for _, d := range disks {
+			if d.System || !diskPattern.MatchString(d.Path) {
+				continue
+			}
+			// blkid also fails for a disk without any filesystem.
+			id, err := ops.run(ctx, "blkid", "-p", "-s", "UUID", "-o", "value", d.Path)
+			if err != nil || strings.TrimSpace(string(id)) != pool.UUID {
+				continue
+			}
+			// No --force: wipefs refuses a disk that is in use.
+			if _, err := ops.run(ctx, "wipefs", "--all", d.Path); err != nil {
+				return err
+			}
+			// The kernel may not know this disk, which is fine.
+			_, _ = ops.run(ctx, "btrfs", "device", "scan", "--forget", d.Path)
+		}
+	}
+	if hasUnit {
+		if _, err := ops.run(ctx, "systemctl", "disable", unitName); err != nil {
+			return err
+		}
+		if err := os.Remove(unitPath); err != nil {
+			return err
+		}
+		if _, err := ops.run(ctx, "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+	}
+	if _, err := ops.run(ctx, "udevadm", "settle", "--timeout=10"); err != nil {
+		return err
+	}
+	return os.Remove(filepath.Join(p.Records, name+".json"))
 }
 
 func blankDevice(ctx context.Context, path string) error {

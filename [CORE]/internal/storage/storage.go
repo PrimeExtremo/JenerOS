@@ -24,6 +24,7 @@ const MinDiskBytes = uint64(1024 * 1024 * 1024)
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 var diskPattern = regexp.MustCompile(`^/dev/[a-zA-Z0-9]+$`)
 var ErrBusy = errors.New("Storage is already being created. Please wait.")
+var ErrFinished = errors.New("Only storage that was never finished can be cleared.")
 var ErrUnavailable = errors.New("Storage creation is available after setup on your JenerOS box.")
 
 type Paths struct {
@@ -89,6 +90,8 @@ type Request struct {
 type Job struct {
 	Request
 	ID string `json:"id"`
+	// Clear removes a creation that never finished instead of starting one.
+	Clear bool `json:"clear,omitempty"`
 }
 
 // Run always uses fixed programs and argv, never a shell or caller environment.
@@ -320,15 +323,8 @@ func Queue(p Paths, req Request, disks []Disk) (Job, error) {
 	if err := Validate(req, disks); err != nil {
 		return job, err
 	}
-	info, err := Read(p)
-	if err != nil {
+	if err := idle(p); err != nil {
 		return job, err
-	}
-	if !info.Available {
-		return job, ErrUnavailable
-	}
-	if info.Requested || info.Status.State == "working" {
-		return job, ErrBusy
 	}
 	for _, path := range []string{filepath.Join(p.Pools, req.Name), filepath.Join(p.Records, req.Name+".json")} {
 		if _, err := os.Lstat(path); err == nil {
@@ -337,6 +333,58 @@ func Queue(p Paths, req Request, disks []Disk) (Job, error) {
 			return job, err
 		}
 	}
+	return enqueue(p, job)
+}
+
+// QueueClear asks the root worker to remove a creation that never finished.
+func QueueClear(p Paths, name string) (Job, error) {
+	job := Job{Request: Request{Name: name}, Clear: true}
+	if err := idle(p); err != nil {
+		return job, err
+	}
+	if _, err := unfinished(p, name); err != nil {
+		return job, err
+	}
+	return enqueue(p, job)
+}
+
+// unfinished returns the record of a pool that was never ready for files.
+func unfinished(p Paths, name string) (Pool, error) {
+	var pool Pool
+	if !namePattern.MatchString(name) {
+		return pool, ErrFinished
+	}
+	b, err := os.ReadFile(filepath.Join(p.Records, name+".json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return pool, ErrFinished
+	}
+	if err != nil {
+		return pool, err
+	}
+	if err := json.Unmarshal(b, &pool); err != nil {
+		return pool, err
+	}
+	if pool.Name != name || pool.Path != filepath.Join(p.Pools, name) || pool.State != "incomplete" {
+		return pool, ErrFinished
+	}
+	return pool, nil
+}
+
+func idle(p Paths) error {
+	info, err := Read(p)
+	if err != nil {
+		return err
+	}
+	if !info.Available {
+		return ErrUnavailable
+	}
+	if info.Requested || info.Status.State == "working" {
+		return ErrBusy
+	}
+	return nil
+}
+
+func enqueue(p Paths, job Job) (Job, error) {
 	id := make([]byte, 16)
 	if _, err := rand.Read(id); err != nil {
 		return job, err

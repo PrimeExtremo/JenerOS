@@ -26,6 +26,7 @@ func TestWorker(t *testing.T) {
 				t.Fatal(err)
 			}
 			var commands []string
+			var uuid string
 			discoveries := 0
 			ops := workerOps{
 				discover: func(context.Context, Paths) ([]Disk, error) {
@@ -48,8 +49,12 @@ func TestWorker(t *testing.T) {
 					case "systemd-escape":
 						return []byte("fixture.mount\n"), nil
 					case "blkid":
-						return []byte("12345678-abcd-abcd-abcd-123456789abc\n"), nil
+						return []byte(uuid + "\n"), nil
 					case "mkfs.btrfs":
+						pool, err := unfinished(p, job.Name)
+						if uuid = pool.UUID; err != nil || uuid == "" {
+							t.Fatal("formatted before the filesystem ID was on record", err)
+						}
 						if scenario == "format-failed" {
 							return nil, errors.New("format failed")
 						}
@@ -73,14 +78,14 @@ func TestWorker(t *testing.T) {
 					t.Fatalf("unexpected status: %+v", info.Status)
 				}
 				joined := strings.Join(commands, "\n")
-				if !strings.Contains(joined, "mkfs.btrfs -d raid1 -m raid1 -L family-files /dev/sdb /dev/sdc") {
+				if !strings.Contains(joined, "mkfs.btrfs -d raid1 -m raid1 -L family-files -U "+uuid+" /dev/sdb /dev/sdc") {
 					t.Fatal(joined)
 				}
 				if discoveries != 4 || strings.Count(joined, "wipefs --all") != 2 {
 					t.Fatal("missing fresh disk checks")
 				}
 				unit, err := os.ReadFile(filepath.Join(p.Units, "fixture.mount"))
-				if err != nil || !strings.Contains(string(unit), "What=/dev/disk/by-uuid/12345678-abcd-abcd-abcd-123456789abc") || !strings.Contains(string(unit), "Options=nosuid,nodev\n") || !strings.Contains(string(unit), "WantedBy=local-fs.target") {
+				if err != nil || !strings.Contains(string(unit), "What=/dev/disk/by-uuid/"+uuid+"\n") || !strings.Contains(string(unit), "Options=nosuid,nodev\n") || !strings.Contains(string(unit), "WantedBy=local-fs.target") {
 					t.Fatal("persistent UUID mount missing", err)
 				}
 				for _, folder := range []string{"Photos", "Files", "Media", "Backups", ".jeneros"} {
@@ -150,6 +155,112 @@ func TestWorkerKeepsExisting(t *testing.T) {
 			}
 			if b, err := os.ReadFile(keep); err != nil || string(b) != "{}" {
 				t.Fatalf("existing %s changed: %q %v", taken, b, err)
+			}
+		})
+	}
+}
+
+// Clearing may only wipe disks that carry the unfinished creation's own ID.
+func TestClearUnfinished(t *testing.T) {
+	const own = "12345678-abcd-4bcd-8bcd-123456789abc"
+	for _, tc := range []struct {
+		name, state, uuid, file string
+		stopFails, unit         bool
+		ok                      bool
+		wiped                   string
+	}{
+		{name: "after format", state: "incomplete", uuid: own, unit: true, ok: true, wiped: "/dev/sdc"},
+		{name: "before the mount", state: "incomplete", uuid: own, ok: true, wiped: "/dev/sdc"},
+		{name: "older record without an ID", state: "incomplete", ok: true},
+		{name: "holds a file", state: "incomplete", uuid: own, unit: true, file: "Photos/family.jpg"},
+		{name: "unknown folder", state: "incomplete", uuid: own, unit: true, file: "Other/x"},
+		{name: "still in use", state: "incomplete", uuid: own, unit: true, stopFails: true},
+		{name: "ready", state: "ready", uuid: own, unit: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			p := Paths{Request: filepath.Join(dir, "request"), Status: filepath.Join(dir, "status.json"), SetupDone: filepath.Join(dir, "done"), Helper: filepath.Join(dir, "done"), Pools: filepath.Join(dir, "pools"), Records: filepath.Join(dir, "records"), Units: filepath.Join(dir, "units")}
+			pool := Pool{Name: "files", Profile: "raid1", UUID: tc.uuid, Path: filepath.Join(p.Pools, "files"), State: tc.state}
+			for _, d := range []string{p.Units, p.Records, filepath.Join(pool.Path, filepath.Dir(tc.file))} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			record, unit := filepath.Join(p.Records, "files.json"), filepath.Join(p.Units, "fixture.mount")
+			files := []string{p.SetupDone}
+			if tc.unit {
+				files = append(files, unit)
+			}
+			if tc.file != "" {
+				files = append(files, filepath.Join(pool.Path, tc.file))
+			}
+			for _, f := range files {
+				if err := os.WriteFile(f, nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := atomicJSON(record, pool); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := QueueClear(p, "files"); (err == nil) != (tc.state == "incomplete") {
+				t.Fatalf("queue: %v", err)
+			}
+			// The worker checks again, whatever the request says.
+			if err := atomicJSON(p.Request, Job{Request: Request{Name: "files"}, ID: strings.Repeat("a", 32), Clear: true}); err != nil {
+				t.Fatal(err)
+			}
+			wiped := ""
+			ops := workerOps{
+				blank: func(context.Context, string) error { return nil },
+				discover: func(context.Context, Paths) ([]Disk, error) {
+					return []Disk{{Path: "/dev/sda", System: true}, {Path: "/dev/sdb"}, {Path: "/dev/sdc"}, {Path: "/dev/sdd"}}, nil
+				},
+				run: func(_ context.Context, program string, args ...string) ([]byte, error) {
+					last := args[len(args)-1]
+					switch {
+					case program == "systemd-escape":
+						return []byte("fixture.mount\n"), nil
+					case program == "blkid" && last == "/dev/sdd":
+						return nil, errors.New("blank")
+					case program == "blkid" && last == "/dev/sdb":
+						return []byte("99999999-abcd-4bcd-8bcd-123456789abc\n"), nil
+					case program == "blkid": // the system disk too, to prove it is skipped
+						return []byte(own + "\n"), nil
+					case program == "wipefs":
+						if _, err := os.Stat(pool.Path); !os.IsNotExist(err) {
+							t.Fatal("wiped before the folder was gone")
+						}
+						wiped += last
+					case program == "systemctl" && args[0] == "stop" && tc.stopFails:
+						return nil, errors.New("busy")
+					}
+					return nil, nil
+				},
+			}
+			if err := apply(p, ops); (err == nil) != tc.ok {
+				t.Fatalf("result: %v", err)
+			}
+			if wiped != tc.wiped {
+				t.Fatalf("wiped %q, want %q", wiped, tc.wiped)
+			}
+			for _, f := range []string{record, unit} {
+				if _, err := os.Stat(f); os.IsNotExist(err) != (tc.ok || f == unit && !tc.unit) {
+					t.Fatalf("%s: %v", f, err)
+				}
+			}
+			if tc.file != "" {
+				if _, err := os.Stat(filepath.Join(pool.Path, tc.file)); err != nil {
+					t.Fatal("a file was lost", err)
+				}
+			}
+			info, err := Read(p)
+			if err != nil || info.Requested || (info.Status.State == "done") != tc.ok {
+				t.Fatalf("status %+v %v", info, err)
+			}
+			if tc.ok {
+				if err := idle(p); err != nil {
+					t.Fatal(err)
+				}
 			}
 		})
 	}

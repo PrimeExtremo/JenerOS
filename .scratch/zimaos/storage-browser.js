@@ -9,7 +9,7 @@
   try {
     await until(() => window.JenerSession && window.JenerStorage);
     if (mode === 'large-text') document.documentElement.style.fontSize = '200%';
-    let status = {}, requested = false, posts = [], fail = false, offline = false, gate;
+    let status = {}, requested = false, pools = [], cleared = [], posts = [], fail = false, offline = false, gate;
     const disks = [
       { path: '/dev/sda', model: 'System disk', size: 64e9, system: true, eligible: false, reason: 'System disk', identity: 'system' },
       ...['b', 'c', 'd', 'e'].map((n, i) => ({ path: '/dev/sd' + n, model: 'Family disk ' + (i + 1), serial: 'DISK-' + i, size: i ? 1e12 : 2e12, rotational: true, eligible: true, identity: 'disk-' + i })),
@@ -27,8 +27,15 @@
         status = { id: 'job-' + posts.length, name: posts[posts.length - 1].name, state: 'queued', message: 'Waiting to begin…', percent: 0 }; requested = true;
         return new Response(JSON.stringify(status), { status: 202 });
       }
+      if (url.endsWith('/clear')) {
+        assert(options.headers['X-JenerOS'] === '1', 'CSRF header required to clear');
+        cleared.push(JSON.parse(options.body).name);
+        if (fail) return new Response(JSON.stringify({ error: 'It holds files, so nothing was changed.' }), { status: 409 });
+        requested = true; status = { id: 'clear', name: cleared[0], state: 'working', message: 'Checking your disks…' };
+        return new Response(JSON.stringify(status), { status: 202 });
+      }
       if (offline) throw Error('Offline');
-      return new Response(JSON.stringify({ disks, pools: [], status, requested, available: true }));
+      return new Response(JSON.stringify({ disks, pools, status, requested, available: true }));
     };
     openSettings('storage'); await JenerStorage.load();
     assert(!$('createStorage').disabled, 'creation available after inventory');
@@ -101,6 +108,18 @@
     fail = false; posts = []; await start('raid1');
     disks[1].identity = 'replacement'; await JenerStorage.load(); click('#storageNext');
     assert(posts.length === 0, 'replaced disk was not submitted');
+    // Storage that never finished can be cleared, once, and says so on failure.
+    click('#closeStorage'); await closed('review closes');
+    pools = [{ name: 'half-made', state: 'incomplete', mounted: false, total: 0, free: 0 }]; status = {}; requested = false; fail = true;
+    await JenerStorage.load();
+    assert($('storageOverview').textContent.includes('Not finished') && !$('storageOverview').textContent.includes('Its files have not been changed'), 'unfinished storage is named honestly');
+    const button = document.querySelector('[data-storage-clear]'); assert(button.getBoundingClientRect().height >= 39.9, 'clear button is big enough');
+    button.click(); button.click(); await until(() => $('storageAvailability').textContent.includes('holds files'));
+    assert(cleared.length === 1 && !document.querySelector('[data-storage-clear]').disabled, 'a refused clear can be tried again');
+    fail = false; click('[data-storage-clear]'); await until(() => $('createStorage').disabled && !document.querySelector('[data-storage-clear]'));
+    assert(cleared.join() === 'half-made,half-made' && $('storageOverview').textContent.includes('In progress'), 'clearing blocks other storage work');
+    pools = []; requested = false; status = { ...status, state: 'done', message: 'The unfinished storage is cleared.' }; await JenerStorage.load();
+    assert(!$('createStorage').disabled, 'the disks can be used again');
     parent.postMessage({ ok: true }, '*');
   } catch (error) { parent.postMessage({ error: error.stack || error.message }, '*'); }
 })();

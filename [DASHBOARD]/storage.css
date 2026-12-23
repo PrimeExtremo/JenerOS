@@ -22,6 +22,7 @@
 .storage-pool .setting-row, .storage-system-list .setting-row { min-height: 28px; }
 .storage-pool .setting-help, .storage-system-list .setting-help { margin: 6px 0 0; }
 .storage-pool .meter-wide, .storage-system-list .meter-wide { margin: 10px 0 0; }
+.storage-pool .pill { margin-top: 12px; }
 .storage-eyebrow { color: var(--soft); font-size: .7rem; letter-spacing: .09em; margin: 0 0 6px; }
 .storage-content { padding: 12px 24px 24px; overflow: auto; min-height: 0; overscroll-behavior: contain; }
 .storage-content h3 { margin: 0; font: 650 1.15rem var(--display); }

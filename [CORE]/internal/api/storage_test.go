@@ -21,6 +21,15 @@ func TestStorageAPI(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := os.Mkdir(p.Records, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, state := range map[string]string{"half": "incomplete", "good": "ready"} {
+		record := `{"name":"` + name + `","path":"` + filepath.ToSlash(filepath.Join(p.Pools, name)) + `","state":"` + state + `"}`
+		if err := os.WriteFile(filepath.Join(p.Records, name+".json"), []byte(record), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	disks := []storage.Disk{{Path: "/dev/sdb", Eligible: true, Size: storage.MinDiskBytes, Identity: "fixture"}}
 	mux := http.NewServeMux()
 	registerStorage(mux, p, func(context.Context, storage.Paths) ([]storage.Disk, error) { return disks, nil }, func(storage.Paths) (storage.Info, error) { return storage.Info{Disks: disks}, nil })
@@ -44,7 +53,15 @@ func TestStorageAPI(t *testing.T) {
 		{"POST", "/api/storage/create", body + `{}`, "1", true, 400},
 		{"POST", "/api/storage/create", strings.Replace(body, "single", "raid5", 1), "1", true, 400},
 		{"GET", "/api/storage", "", "", true, 200},
+		{"POST", "/api/storage/clear", `{"name":"half"}`, "1", false, 401},
+		{"POST", "/api/storage/clear", `{"name":"half"}`, "", true, 403},
+		{"POST", "/api/storage/clear", `{"name":"half","disks":["/dev/sdb"]}`, "1", true, 400},
+		{"POST", "/api/storage/clear", `{"name":"../records/half"}`, "1", true, 409},
+		{"POST", "/api/storage/clear", `{"name":"good"}`, "1", true, 409},
+		{"POST", "/api/storage/clear", `{"name":"none"}`, "1", true, 409},
+		{"POST", "/api/storage/create", strings.Replace(body, "{", `{"clear":true,`, 1), "1", true, 400},
 		{"POST", "/api/storage/create", body, "1", true, 202},
+		{"POST", "/api/storage/clear", `{"name":"half"}`, "1", true, 409},
 		{"POST", "/api/storage/create", body, "1", true, 409},
 	} {
 		r := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
@@ -57,10 +74,22 @@ func TestStorageAPI(t *testing.T) {
 		if out.Code != tc.code {
 			t.Fatalf("%s %s: got %d want %d: %s", tc.method, tc.path, out.Code, tc.code, out.Body.String())
 		}
-		if tc.code == 400 || tc.code == 401 || tc.code == 403 {
+		if tc.code == 400 || tc.code == 401 || tc.code == 403 || strings.Contains(tc.body, "good") {
 			if _, err := os.Stat(p.Request); !os.IsNotExist(err) {
 				t.Fatal("rejected request queued work")
 			}
 		}
+	}
+	if err := os.Remove(p.Request); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("POST", "/api/storage/clear", strings.NewReader(`{"name":"half"}`))
+	r.Header.Set("X-JenerOS", "1")
+	r.AddCookie(cookie)
+	out := httptest.NewRecorder()
+	handler.ServeHTTP(out, r)
+	b, err := os.ReadFile(p.Request)
+	if out.Code != 202 || err != nil || !strings.Contains(string(b), `"clear":true`) {
+		t.Fatalf("clear: %d %s %v", out.Code, b, err)
 	}
 }
