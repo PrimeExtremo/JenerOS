@@ -42,9 +42,13 @@ script bug or make injected same-origin files trustworthy.
 ## Network and service limits
 
 The inbound nftables table defaults to drop. It permits web, mDNS, DHCP, ICMP and
-rate-limited SSH, plus the four pinned app web ports. Incus bridges can ask the
-host for DHCP/DNS. No forwarding chain or global ruleset flush is added; Incus
-owns its routing/firewall tables. LLMNR and resolved's mDNS stay off; Avahi still
+rate-limited SSH, plus the pinned app web ports listed in
+`firewall.nft`. Incus bridges can ask the
+host for DHCP/DNS. A forward chain keeps app networks closed to
+each other and to other devices at home; only Home Assistant and Uptime Kuma may
+start connections to home devices. There is no global ruleset flush; Incus owns
+its own routing/firewall tables. If the rules fail to load at startup, the failure
+is only in the system log; the dashboard does not show it yet. LLMNR and resolved's mDNS stay off; Avahi still
 provides `.local`. Loose reverse-path filtering preserves bridge/asymmetric
 routing. SSH releases deny root login and retain owner key/password access.
 Development and TEST_SSH images retain key-only root access and must not be published.
