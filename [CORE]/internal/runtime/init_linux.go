@@ -30,8 +30,9 @@ func Init(p Paths) error {
 	selection := filepath.Join(p.Private, "incus-pool")
 	b, err := os.ReadFile(selection)
 	pool := strings.TrimSpace(string(b))
-	// Older versions could leave this file empty after a power cut.
-	resumed := err == nil && pool != ""
+	// The file is written before anything is made, so finding it means an earlier
+	// start got this far. Older versions could leave it empty after a power cut.
+	resumed := err == nil
 	if errors.Is(err, os.ErrNotExist) || err == nil && pool == "" {
 		pool, err = choosePool(p, "")
 		if err != nil {
