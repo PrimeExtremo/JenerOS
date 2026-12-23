@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -111,11 +112,19 @@ func (i *Identity) refresh(host string, ips []net.IP, now time.Time) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.cert != nil {
+		// Every new certificate makes browsers warn again and changes the
+		// fingerprint people compare. So a missing address (the router starts
+		// slower than the box) keeps the old one, and earlier addresses stay.
 		c := i.cert.Leaf
-		match := c.Subject.CommonName == host && len(c.DNSNames) == 2 && c.DNSNames[0] == host && c.DNSNames[1] == host+".local" && len(c.IPAddresses) == len(ips)
-		for n, ip := range ips {
-			if n >= len(c.IPAddresses) || !ip.Equal(c.IPAddresses[n]) {
-				match = false
+		match := c.Subject.CommonName == host && len(c.DNSNames) == 2 && c.DNSNames[0] == host && c.DNSNames[1] == host+".local"
+		for _, ip := range ips {
+			match = match && hasIP(c.IPAddresses, ip)
+		}
+		if c.Subject.CommonName == host {
+			for _, ip := range c.IPAddresses {
+				if !hasIP(ips, ip) && len(ips) < 16 {
+					ips = append(ips[:len(ips):len(ips)], ip)
+				}
 			}
 		}
 		if match && now.After(c.NotBefore) && now.Add(30*24*time.Hour).Before(c.NotAfter) {
@@ -172,6 +181,10 @@ func (i *Identity) refresh(host string, ips []net.IP, now time.Time) error {
 	}
 	i.cert = &c
 	return nil
+}
+
+func hasIP(list []net.IP, want net.IP) bool {
+	return slices.ContainsFunc(list, want.Equal)
 }
 
 func (i *Identity) Fingerprint() string {

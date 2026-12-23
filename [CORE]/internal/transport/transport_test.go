@@ -60,8 +60,25 @@ func TestIdentity(t *testing.T) {
 			}
 		}
 	}
-	if err := i.refresh("new-box", ips[:1], now); err != nil || i.Fingerprint() == first {
-		t.Fatal("name/address change did not rotate")
+	// Starting before the router, or losing an address, is not a new identity.
+	for _, fewer := range [][]net.IP{nil, ips[:1], ips[1:]} {
+		if err := i.refresh("my-box", fewer, now); err != nil || i.Fingerprint() != first {
+			t.Fatalf("missing address rotated the identity: %v", fewer)
+		}
+	}
+	// A new address needs a new certificate, which still covers the old ones.
+	added := net.ParseIP("192.168.1.77")
+	if err := i.refresh("my-box", []net.IP{added}, now); err != nil || i.Fingerprint() == first {
+		t.Fatal("new address did not rotate")
+	}
+	for _, host := range []string{"192.168.1.77", "192.168.1.20", "fd12::20"} {
+		if err := i.cert.Leaf.VerifyHostname(host); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first = i.Fingerprint()
+	if err := i.refresh("new-box", ips[:1], now); err != nil || i.Fingerprint() == first || len(i.cert.Leaf.IPAddresses) != 1 {
+		t.Fatal("name change did not rotate cleanly")
 	}
 	first = i.Fingerprint()
 	if err := i.refresh("new-box", ips[:1], now.Add(340*24*time.Hour)); err != nil || i.Fingerprint() == first {
