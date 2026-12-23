@@ -57,3 +57,11 @@ try {
   if (path.dirname(resolved) !== parent || !path.basename(resolved).startsWith('jeneros-signing-fixture-')) throw Error('Unsafe fixture cleanup path');
   fs.rmSync(resolved, {recursive:true, force:true});
 }
+
+// A clone must carry the execute bit for everything systemd or a person runs.
+const listed = require('node:child_process').execFileSync('git', ['ls-files', '-s', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+for (const line of listed) {
+  const [meta, file] = line.split('\t');
+  if (!file.startsWith('[OS]/') || !require('node:fs').existsSync(file) || !require('node:fs').readFileSync(file).subarray(0, 2).equals(Buffer.from('#!'))) continue;
+  require('node:assert/strict').ok(meta.startsWith('100755'), `${file} must be executable in Git`);
+}

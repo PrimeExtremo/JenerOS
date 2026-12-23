@@ -1,10 +1,9 @@
-# Copies the JenerOS VMware disk from the build VM to S:\[VMs]\[JENEROS] and
+# Copies the JenerOS VMware disk from the build VM to a folder on Windows and
 # drops in the .vmx the first time. Run on Windows after [OS]/build.sh finishes.
-#   .\[OS]\fetch-vm.ps1
-#   .\[OS]\fetch-vm.ps1 -BuildHost jeneros-build -Dest 'S:\[VMs]\[JENEROS]'
+#   .\[OS]\fetch-vm.ps1 -BuildHost jeneros-build -Dest 'D:\VMs\JenerOS'
 param(
     [string]$BuildHost = 'jeneros-build',
-    [string]$Dest = 'S:\[VMs]\[JENEROS]'
+    [Parameter(Mandatory)][string]$Dest
 )
 $ErrorActionPreference = 'Stop'
 

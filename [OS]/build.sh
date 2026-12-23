@@ -17,6 +17,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OS="$ROOT/[OS]"
 # New hooks copied from Windows must be executable for mkosi to run them.
 chmod 0755 "$OS/mkosi.prepare.chroot" "$OS/mkosi.postinst.chroot"
+# The services run these helpers directly; one without its execute bit is a dead
+# service, so set it here instead of trusting how the source was copied.
+for helper in "$OS"/mkosi.extra/usr/lib/jeneros/*; do
+    if [ -f "$helper" ] && head -n 1 "$helper" | grep -q '^#!'; then chmod 0755 "$helper"; fi
+done
 STAGE="$OS/build/staging"
 VM_DIR="${VM_DIR:-$HOME/jeneros-out}"
 VERSION="${VERSION:-$(sed -n 's/^ImageVersion=//p' "$OS/mkosi.conf")}"
