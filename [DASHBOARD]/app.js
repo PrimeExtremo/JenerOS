@@ -400,7 +400,7 @@ $('sshToggle').addEventListener('change', async () => {
   } catch (err) { sshError = err.message || 'Could not reach your box. Please try again.'; }
   sshSubmitting = false; renderSSH();
 });
-// ---------- updates (polling logic by Codex) ----------
+// ---------- updates ----------
 let updateTimer, updateVersion, updateOnline = false, updateBusy = false;
 const rollback = JenerRollback.bind($('rollbackBtn'), message => { $('rollbackMessage').textContent = message; });
 const power = JenerPower.bind({ restart: $('powerRestart'), shutdown: $('powerShutdown') }, $('powerRecovery'), $('powerMessage'));

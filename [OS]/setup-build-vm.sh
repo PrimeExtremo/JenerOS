@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of the build machine: the Debian 13 build VM in VMware (S:\[VMs]\[JENEROS-BUILD]),
+# One-time setup of the build machine: the Debian 13 build VM in VMware,
 # or any Debian/Ubuntu box. Needs passwordless sudo for the build user.
 set -euo pipefail
 

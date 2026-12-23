@@ -1,6 +1,6 @@
 /* JenerOS dashboard. Apple-style structure (frosted bar, soft rounded cards,
-   colorful app tiles) in a Claude + Zen Browser palette: warm paper, ink,
-   Claude orange for actions, muted warm hues for apps. */
+   colorful app tiles) in a warm palette: paper, ink,
+   orange for actions, muted warm hues for apps. */
 
 @font-face {
   font-family: 'Bricolage Grotesque';
@@ -17,7 +17,7 @@
   --soft: #5f5d55;
   --line: rgba(46, 46, 46, 0.12);
   --hover: rgba(46, 46, 46, 0.06);
-  --accent: #d97757;         /* Claude orange */
+  --accent: #d97757;         /* JenerDev orange */
   --accent-ink: #a6492b;     /* orange text on paper, AA */
   --accent-solid: #b9562f;   /* button fill: white text passes AA (4.7:1) */
   --on-accent: #ffffff;

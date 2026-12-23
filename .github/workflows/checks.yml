@@ -1,5 +1,5 @@
-# Fast checks for every pull request: the same ones an AI or contributor runs
-# locally (see AGENTS.md). No OS images are built here.
+# Fast checks for every pull request: the same ones a contributor
+# runs locally. No OS images are built here.
 name: checks
 
 on:
