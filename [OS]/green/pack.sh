@@ -62,13 +62,13 @@ label jeneros
     linux /Image
     initrd /initrd
     fdt /green.dtb
-    append gpt console=ttyS2,1500000n8 root=PARTUUID=$uuid rootwait rw green.usrhash=$hash systemd.firstboot=off
+    append gpt console=ttyS2,1500000n8 root=PARTUUID=$uuid rootwait rw green.usrhash=$hash systemd.firstboot=off fsck.repair=yes panic=10
 EOF
 if [[ $ab ]]; then
     mkdir boot/a
     mv boot/Image boot/initrd boot/green.dtb boot/a/
     # A copy that cannot reach its root must fail and restart, not wait forever.
-    sed -n 's/ rootwait / rootwait=60 /; s/^ *append \(.*\)/args=\1 panic=10/p' boot/extlinux/extlinux.conf > boot/a/args.env
+    sed -n 's/ rootwait / rootwait=60 /; s/^ *append \(.*\)/args=\1/p' boot/extlinux/extlinux.conf > boot/a/args.env
     grep -q " rootwait=60 .* panic=10$" boot/a/args.env
     rm -r boot/extlinux
     echo good=a > boot/good.env

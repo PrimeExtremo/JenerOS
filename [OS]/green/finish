@@ -49,6 +49,9 @@ printf '[Unit]\nConditionPathExists=!/var/lib/jeneros/setup-done\n' > "$U/green-
 printf '[Unit]\nConditionPathExists=/var/lib/jeneros/setup-done\n' > "$U/green-card@clear.service.d/condition.conf"
 # Also check the done marker if a later apply step failed.
 printf '[Service]\nExecStopPost=-/usr/bin/systemctl start green-card@clear.service\n' > "$U/jeneros-setup-apply.service.d/card.conf"
+# The image has no fstab yet, so name the file system or the repair tool is left out.
+mkdir -p /etc/initramfs-tools/conf.d
+echo 'FSTYPE=ext4' > /etc/initramfs-tools/conf.d/green
 install -Dm755 /usr/lib/jeneros/verity-hook /etc/initramfs-tools/hooks/green
 install -Dm755 /usr/lib/jeneros/mount-usr /etc/initramfs-tools/scripts/local-bottom/green
 set -- /lib/modules/*-arm64

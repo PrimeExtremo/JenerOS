@@ -59,6 +59,9 @@ nls_cp437
 nls_ascii
 ext4
 EOF
+# There is no fstab yet, so name the file system or the repair tool is left out.
+mkdir -p /etc/initramfs-tools/conf.d
+echo 'FSTYPE=ext4' > /etc/initramfs-tools/conf.d/green
 kernels=(/lib/modules/*-arm64)
 [[ ${#kernels[@]} == 1 && -d ${kernels[0]} ]]
 version=${kernels[0]##*/}

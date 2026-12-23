@@ -67,6 +67,10 @@ Tried on 2026-12-23 with U-Boot 2025.01 in QEMU: a good update, a wrong checksum
 
 To repeat it, build QEMU's U-Boot (`qemu_arm64_defconfig`) with MMC_PCI, MMC_SDHCI and CMD_MMC on, SDMA off, PREBOOT "pci enum" and BOOTCOMMAND "bootflow scan -b mmc". Then start the image with `UBOOT=<u-boot.bin>` and `qemu-boot.sh`, run `qemu-test.py <folder> setup check` and `qemu-copies.py`.
 
+## Damaged cards
+
+Up to image 0.4.8-green4 the start files had no repair tool, so a file system damaged by a power cut was never repaired. Now `e2fsck` runs before the card's root is mounted, and it answers its own questions with yes because nobody can. A kernel crash or a failed start restarts the box after 10 seconds. Tried in QEMU with rebuilt start files on a card with deliberate damage: the old ones skipped the check, the new ones repaired it. No full image has been built with this change yet.
+
 ## Plain Debian 13 on Green
 
 This separate image is a writable Debian computer with Ethernet and SSH, without JenerOS. **Experimental and untested on a real Green.** Use the VM and trusted files above. From the repository root run

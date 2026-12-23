@@ -26,6 +26,6 @@ for (const item of ['bs=512 seek=64', 'LegacyBIOSBootable', 'boot:16 root:528', 
   'x-systemd.growfs', 'boot/user-data', 'boot/meta-data', 'users: []', '--xattrs', 'mkfs.ext4 -q -F -d tree'])
   assert.ok(pack.includes(item), item);
 const boot = read('green-boot');
-assert.match(boot, /append gpt console=ttyS2,1500000n8 root=PARTUUID=\$uuid rootwait rw/);
+assert.match(boot, /append gpt console=ttyS2,1500000n8 root=PARTUUID=\$uuid rootwait rw fsck\.repair=yes panic=10$/m);
 assert.match(boot, /Image\.tmp" "\$slot\/Image"[\s\S]*initrd\.tmp" "\$slot\/initrd"[\s\S]*sync -f "\$slot"[\s\S]*entry previous[\s\S]*sync -f "\$conf.tmp"\nmv -fT "\$conf.tmp" "\$conf"/);
 console.log('Debian Green shell syntax, image layout and boot checks passed.');

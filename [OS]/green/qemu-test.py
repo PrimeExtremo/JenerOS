@@ -219,6 +219,8 @@ def powercut():
     ok("signed in", login())
     rc, out, _ = ssh("timeout 200 systemctl is-system-running --wait")
     ok("the start finishes after a power cut", out.strip() == "running", out)
+    rc, out, _ = ssh("cat /run/initramfs/fsck.log", root=True)
+    ok("the card was checked at startup", rc == 0 and "e2fsck" in out, out)
 
     def runs():
         return any(a.get("state") == "running" for a in call("/api/apps")[1].get("apps", []))

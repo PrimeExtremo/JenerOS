@@ -57,7 +57,7 @@ label $1
     linux /$2/Image
     initrd /$2/initrd
     fdt /green.dtb
-    append gpt console=ttyS2,1500000n8 root=PARTUUID=$uuid rootwait rw
+    append gpt console=ttyS2,1500000n8 root=PARTUUID=$uuid rootwait rw fsck.repair=yes panic=10
 EOF
 }
 {

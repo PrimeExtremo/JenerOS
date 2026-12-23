@@ -36,6 +36,12 @@ assert.doesNotMatch(bootScript, /^[^#\n]*(setexpr|saveenv)/m, 'the U-Boot on the
 assert.ok(slot.indexOf('state "$good" none 0 #') < slot.indexOf('of="$usr"'), 'cancel old starts before overwriting a copy');
 assert.ok(slot.indexOf('state "$good" "$other" 2') > slot.indexOf('cmp "$src/$f"'), 'offer a copy only after checking it');
 assert.match(pack, /append gpt console=ttyS2,1500000n8 .* green\.usrhash=/);
+// Nobody can answer a prompt on a box without a screen: repair the card, and restart after a crash.
+assert.match(pack, /append gpt .* fsck\.repair=yes panic=10$/m);
+for (const file of ['green/finish', 'green-debian/finish']) {
+  const text = read(file);
+  assert.ok(text.indexOf('FSTYPE=ext4') > 0 && text.indexOf('FSTYPE=ext4') < text.search(/^(mkinitramfs|update-initramfs) /m), file);
+}
 assert.match(read('green/mount-usr'), /in green\.usrhash=\*\)/);
 assert.match(read('green/mount-usr'), /veritysetup open/);
 assert.match(read('green/build.sh'), /fdtput -d green.dtb \/mmc@fe2b0000 sd-uhs-sdr104/);
