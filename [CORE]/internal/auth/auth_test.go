@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -149,5 +150,34 @@ func TestHelperProtocol(t *testing.T) {
 	<-done
 	if err != nil || strings.Contains(string(buf[:n]), "secret") || !strings.Contains(string(buf[:n]), `"ok":false`) {
 		t.Fatalf("unsafe helper response: %q, %v", buf[:n], err)
+	}
+}
+
+// One noisy device, or many of them, must never lock the owner out.
+func TestStrangersCannotLockOutOwner(t *testing.T) {
+	m, now := New(), time.Now()
+	for i := 0; i < 500; i++ {
+		m.AllowLogin("192.168.1.66", now)
+	}
+	if ok, _ := m.AllowLogin("192.168.1.20", now); !ok {
+		t.Fatal("one device used up the limit for everyone")
+	}
+	m.Trust("192.168.1.20", now)
+	for i := 0; i < 2000; i++ {
+		m.AllowLogin(fmt.Sprintf("2001:db8::%x", i), now)
+	}
+	if ok, _ := m.AllowLogin("192.168.1.30", now); ok {
+		t.Fatal("shared guessing limit is gone")
+	}
+	for i := 0; i < 5; i++ {
+		if ok, _ := m.AllowLogin("192.168.1.20", now); !ok {
+			t.Fatal("owner locked out by strangers")
+		}
+	}
+	if ok, wait := m.AllowLogin("192.168.1.20", now); ok || wait <= 0 {
+		t.Fatal("the owner's own device has no limit")
+	}
+	if ok, _ := m.AllowLogin("192.168.1.20", now.Add(trustFor+time.Hour)); !ok {
+		t.Fatal("limits never recover")
 	}
 }

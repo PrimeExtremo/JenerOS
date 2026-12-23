@@ -56,9 +56,13 @@ func registerSetup(mux *http.ServeMux, m *setup.Manager, now func() time.Time) {
 			ip = r.RemoteAddr
 		}
 		t := now()
-		ipAllowed, globalAllowed := perIP.Allow(ip, t), global.Allow("setup", t)
-		if !ipAllowed || !globalAllowed {
-			w.Header().Set("Retry-After", retrySeconds(perIP.RetryAfter(ip, t), global.RetryAfter("setup", t)))
+		// A blocked address must not use up the limit shared with the owner.
+		allowed, wait := perIP.Allow(ip, t), perIP.RetryAfter(ip, t)
+		if allowed {
+			allowed, wait = global.Allow("setup", t), global.RetryAfter("setup", t)
+		}
+		if !allowed {
+			w.Header().Set("Retry-After", retrySeconds(wait))
 			writeError(w, http.StatusTooManyRequests, errors.New("Too many tries. Wait a few minutes, then use the current code on your box."))
 			return
 		}

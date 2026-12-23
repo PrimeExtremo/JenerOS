@@ -80,7 +80,9 @@ func ServeHelper() error {
 		return err
 	}
 	defer listener.Close()
-	limit := Limiter{Max: 30, Window: time.Minute}
+	// Above the daemon's own limits, so strangers using up theirs leaves room
+	// for the owner.
+	limit := Limiter{Max: 60, Window: time.Minute}
 	for {
 		conn, err := listener.Accept()
 		if err != nil {

@@ -22,9 +22,8 @@ func RegisterAuth(mux *http.ServeMux, m *auth.Manager) {
 		}
 		// Ignore forwarding headers: only the direct peer is trusted.
 		now := m.Now()
-		ipAllowed, globalAllowed := m.IP.Allow(ip, now), m.Global.Allow("owner", now)
-		if !ipAllowed || !globalAllowed {
-			w.Header().Set("Retry-After", retrySeconds(m.IP.RetryAfter(ip, now), m.Global.RetryAfter("owner", now)))
+		if allowed, wait := m.AllowLogin(ip, now); !allowed {
+			w.Header().Set("Retry-After", retrySeconds(wait))
 			writeError(w, 429, errors.New("Too many tries. Wait a few minutes, then try again."))
 			return
 		}
@@ -51,7 +50,7 @@ func RegisterAuth(mux *http.ServeMux, m *auth.Manager) {
 			writeError(w, 503, err)
 			return
 		}
-		m.IP.Reset(ip)
+		m.Trust(ip, now)
 		writeJSON(w, 200, map[string]string{"username": c.Username})
 	}))
 	mux.HandleFunc("GET /api/auth/session", func(w http.ResponseWriter, r *http.Request) {
@@ -68,10 +67,7 @@ func RegisterAuth(mux *http.ServeMux, m *auth.Manager) {
 	}))
 }
 
-func retrySeconds(a, b time.Duration) string {
-	if b > a {
-		a = b
-	}
+func retrySeconds(a time.Duration) string {
 	if a <= 0 {
 		a = time.Minute
 	}
@@ -101,6 +97,11 @@ func OwnerOnly(m *auth.Manager, next http.Handler) http.Handler {
 		}
 		if strings.HasPrefix(path, "/api/") && r.Method != "GET" && r.Method != "HEAD" && r.Method != "OPTIONS" && r.Header.Get("X-JenerOS") != "1" {
 			writeError(w, 403, errors.New("missing X-JenerOS header"))
+			return
+		}
+		// The sample interface and its design drafts are not for visitors.
+		if !signedIn && strings.HasPrefix(path, "/glass/") {
+			http.NotFound(w, r)
 			return
 		}
 		if !signedIn && path == "/screen.html" && !loopback(r) {

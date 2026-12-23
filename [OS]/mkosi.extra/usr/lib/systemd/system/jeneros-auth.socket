@@ -6,13 +6,16 @@ DefaultDependencies=no
 Before=shutdown.target
 Conflicts=shutdown.target
 Description=JenerOS private owner password check socket
-# Resolve SocketUser only after systemd has allocated jenerd's DynamicUser.
-After=jenerd.service
+After=jenerd.service systemd-sysusers.service
 BindsTo=jenerd.service
 
 [Socket]
 ListenStream=/run/jeneros-auth.sock
-SocketMode=0600
-SocketUser=jenerd
+# A static group, not jenerd's DynamicUser: on a jenerd restart the socket
+# started before the dynamic user resolved again ("Failed to resolve user
+# jenerd"), and owner sign-in returned 503 until reboot.
+SocketMode=0660
+SocketUser=root
+SocketGroup=jeneros-auth
 RemoveOnStop=yes
 

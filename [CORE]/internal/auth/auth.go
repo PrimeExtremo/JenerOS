@@ -152,11 +152,50 @@ type Manager struct {
 	Now      func() time.Time
 	IP       Limiter
 	Global   Limiter
+	// Addresses the owner signed in from. They have their own limit, so a
+	// stranger's failed tries cannot lock the owner out of the box.
+	trusted map[string]time.Time
+	Owned   Limiter
 }
 
 func New() *Manager {
 	return &Manager{sessions: make(map[[32]byte]session), Verify: Verify, Now: time.Now,
-		IP: Limiter{Max: 5, Window: time.Minute}, Global: Limiter{Max: 30, Window: time.Minute}}
+		IP: Limiter{Max: 5, Window: time.Minute}, Global: Limiter{Max: 30, Window: time.Minute}, Owned: Limiter{Max: 5, Window: time.Minute}}
+}
+
+const trustFor = 30 * 24 * time.Hour
+
+// AllowLogin counts one try. A blocked address never uses up the shared limit.
+func (m *Manager) AllowLogin(ip string, now time.Time) (bool, time.Duration) {
+	m.mu.Lock()
+	until, ok := m.trusted[ip]
+	m.mu.Unlock()
+	if ok && now.Before(until) {
+		return m.Owned.Allow(ip, now), m.Owned.RetryAfter(ip, now)
+	}
+	if !m.IP.Allow(ip, now) {
+		return false, m.IP.RetryAfter(ip, now)
+	}
+	return m.Global.Allow("owner", now), m.Global.RetryAfter("owner", now)
+}
+
+// Trust remembers an address after a correct password, for this run only.
+func (m *Manager) Trust(ip string, now time.Time) {
+	m.IP.Reset(ip)
+	m.Owned.Reset(ip)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.trusted == nil {
+		m.trusted = make(map[string]time.Time)
+	}
+	for k, until := range m.trusted {
+		if !now.Before(until) {
+			delete(m.trusted, k)
+		}
+	}
+	if len(m.trusted) < 256 {
+		m.trusted[ip] = now.Add(trustFor)
+	}
 }
 
 func (m *Manager) Issue(w http.ResponseWriter, r *http.Request, username string) error {
