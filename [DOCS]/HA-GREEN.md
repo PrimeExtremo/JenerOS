@@ -2,14 +2,9 @@
 
 **Experimental.** On 2026-12-22 one real Green started from the microSD card, finished setup and restarted. Installing apps and long use have only been tried in an emulator (QEMU) or not at all. This builds a microSD image. There is no eMMC installer. Leave the internal drive alone during tests.
 
-## First test from Windows
+**New here?** Follow the [beginner guide](HA-GREEN-START.md). This page is for building and testing the image.
 
-Use a spare microSD with the Green image already on it. Writing an image erases the selected card. Never format a partition when Windows asks. No screen or serial cable is needed.
-
-1. In File Explorer, open the first partition (JENEROS, FAT32). Open JENEROS-SETUP.txt in Notepad. Keep the name and save as UTF-8.
-2. Choose six private digits. Type them directly after `code=`, with no spaces. Leading zeros work. Save, eject the card and put it in Green with the power off.
-3. Connect Ethernet and power. On a trusted network, open https://jeneros.local on your PC. If the name fails, look for Green in your router and use its IP address with HTTPS. Green makes its own certificate. Stop if you cannot confirm the device.
-4. Enter the digits and finish setup. Sign in and check that restarting takes you back to login. After a full shutdown, check the card on the PC. The file should say setup is done and contain no code.
+## Setup code details
 
 **To let Green choose**, leave `code=` empty on a fresh card. Invalid digits work the same way. Wait for the setup page, power off completely, then read the file on the PC. Eject, reinsert and start Green again. The same code should still work. Never pull the card while Green has power.
 
