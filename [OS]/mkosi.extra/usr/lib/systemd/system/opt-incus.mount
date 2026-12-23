@@ -1,0 +1,13 @@
+# Zabbly's Incus expects its runtime at /opt/incus. The binaries ship in the A/B
+# /usr payload at /usr/lib/incus. A symlink is not enough: LXC opens the container
+# rootfs mount point under /opt/incus without following symlinks, and every
+# container start fails with "Too many levels of symbolic links".
+[Unit]
+Description=Incus runtime from the JenerOS system image
+Before=incus.service incus.socket incus-user.socket incus-lxcfs.service incus-startup.service
+
+[Mount]
+What=/usr/lib/incus
+Where=/opt/incus
+Type=none
+Options=bind,ro

@@ -23,7 +23,8 @@ case "$version" in 1:7.0*|7.0*) ;; *) echo 'Expected Incus 7.0 LTS' >&2; exit 1 
 test -d /opt/incus
 test ! -e /usr/lib/incus
 mv /opt/incus /usr/lib/incus
-ln -s /usr/lib/incus /opt/incus
+# Empty mount point: opt-incus.mount binds /usr/lib/incus here at boot.
+mkdir /opt/incus
 # Package conffiles on /etc would otherwise be absent when upgrading an old
 # image: A/B updates replace only /usr. Ship defaults in /usr and copy missing
 # files at boot, preserving any existing administrator configuration.

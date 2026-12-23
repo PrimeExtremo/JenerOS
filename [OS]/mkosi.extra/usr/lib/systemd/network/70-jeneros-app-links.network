@@ -1,0 +1,9 @@
+# App container links belong to Incus. Without this, 80-jeneros-wired.network
+# (Type=ether) also matches each container's host-side veth, systemd-networkd
+# takes it over to run DHCP, and the veth never joins its app bridge, so the
+# container gets no address. Lower number: this file wins for veth links.
+[Match]
+Kind=veth
+
+[Link]
+Unmanaged=yes

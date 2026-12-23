@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +48,15 @@ func Init(p Paths) error {
 	source := filepath.Join(base, ".jeneros", "incus")
 	if err := safeDir(source, 0o700); err != nil {
 		return err
+	}
+	// Unprivileged containers run as a mapped root that must traverse the pool
+	// path to reach their rootfs, like Incus's own 0711 storage-pools directory.
+	// Set it explicitly: the unit's umask strips bits at creation, and older
+	// boxes created both directories as 0700.
+	for _, dir := range []string{filepath.Dir(source), source} {
+		if err := os.Chmod(dir, 0o711); err != nil {
+			return err
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -92,11 +102,26 @@ func Init(p Paths) error {
 	if err != nil {
 		return err
 	}
+	// The unit's ProtectHome makes /root read-only, and the incus client writes
+	// its config directory on start. Give it a private one that is removed after.
+	clientConf, err := os.MkdirTemp("", "incus-client-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(clientConf)
 	// JSON is valid YAML. A fixed executable and fixed argv receive stdin only.
 	cmd := exec.CommandContext(ctx, "/usr/bin/incus", "admin", "init", "--preseed")
-	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin", "HOME=/root", "LC_ALL=C"}
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin", "HOME=" + clientConf, "INCUS_CONF=" + clientConf, "LC_ALL=C"}
 	cmd.Stdin = bytes.NewReader(data)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		// The preseed holds no secrets, so Incus's own reason is safe to log.
+		reason := strings.TrimSpace(stderr.String())
+		if len(reason) > 300 {
+			reason = reason[:300]
+		}
+		log.Printf("incus admin init failed: %v: %s", err, reason)
 		return errors.New("Could not prepare the app engine. Check Incus and storage.")
 	}
 	if err := os.WriteFile(marker, []byte("initialized\n"), 0o600); err != nil {
