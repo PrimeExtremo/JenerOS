@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -174,6 +175,8 @@ func TestClearUnfinished(t *testing.T) {
 	for _, tc := range []struct {
 		name, state, uuid, file string
 		stopFails, unit         bool
+		startFails, unmounted   bool
+		missing, unreadable     bool
 		ok                      bool
 		wiped                   string
 	}{
@@ -183,12 +186,17 @@ func TestClearUnfinished(t *testing.T) {
 		{name: "holds a file", state: "incomplete", uuid: own, unit: true, file: "Photos/family.jpg"},
 		{name: "unknown folder", state: "incomplete", uuid: own, unit: true, file: "Other/x"},
 		{name: "still in use", state: "incomplete", uuid: own, unit: true, stopFails: true},
+		{name: "cannot be opened", state: "incomplete", uuid: own, unit: true, startFails: true},
+		{name: "start lied", state: "incomplete", uuid: own, unit: true, unmounted: true},
+		{name: "cut off while clearing", state: "clearing", uuid: own, unit: true, startFails: true, ok: true, wiped: "/dev/sdc"},
+		{name: "a chosen disk is unplugged", state: "incomplete", uuid: own, missing: true},
+		{name: "a chosen disk is unreadable", state: "incomplete", uuid: own, unreadable: true},
 		{name: "ready", state: "ready", uuid: own, unit: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			p := Paths{Request: filepath.Join(dir, "request"), Status: filepath.Join(dir, "status.json"), SetupDone: filepath.Join(dir, "done"), Helper: filepath.Join(dir, "done"), Pools: filepath.Join(dir, "pools"), Records: filepath.Join(dir, "records"), Units: filepath.Join(dir, "units")}
-			pool := Pool{Name: "files", Profile: "raid1", UUID: tc.uuid, Path: filepath.Join(p.Pools, "files"), State: tc.state}
+			pool := Pool{Name: "files", Profile: "raid1", UUID: tc.uuid, Path: filepath.Join(p.Pools, "files"), State: tc.state, Members: []Member{{"Disk", "C", 9}, {"Disk", "D", 9}}}
 			for _, d := range []string{p.Units, p.Records, filepath.Join(pool.Path, filepath.Dir(tc.file))} {
 				if err := os.MkdirAll(d, 0o755); err != nil {
 					t.Fatal(err)
@@ -210,7 +218,7 @@ func TestClearUnfinished(t *testing.T) {
 			if err := atomicJSON(record, pool); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := QueueClear(p, "files"); (err == nil) != (tc.state == "incomplete") {
+			if _, err := QueueClear(p, "files"); (err == nil) != (tc.state != "ready") {
 				t.Fatalf("queue: %v", err)
 			}
 			// The worker checks again, whatever the request says.
@@ -219,9 +227,14 @@ func TestClearUnfinished(t *testing.T) {
 			}
 			wiped := ""
 			ops := workerOps{
-				blank: func(context.Context, string) error { return nil },
+				blank:   func(context.Context, string) error { return nil },
+				mounted: func(string) (bool, error) { return !tc.unmounted, nil },
 				discover: func(context.Context, Paths) ([]Disk, error) {
-					return []Disk{{Path: "/dev/sda", System: true}, {Path: "/dev/sdb"}, {Path: "/dev/sdc"}, {Path: "/dev/sdd"}}, nil
+					disks := []Disk{{Path: "/dev/sda", System: true}, {Path: "/dev/sdb"}, {Path: "/dev/sdc", Model: "Disk", Serial: "C", Size: 9}, {Path: "/dev/sdd", Model: "Disk", Serial: "D", Size: 9}}
+					if tc.missing {
+						disks = disks[:3]
+					}
+					return disks, nil
 				},
 				run: func(_ context.Context, program string, args ...string) ([]byte, error) {
 					last := args[len(args)-1]
@@ -229,7 +242,10 @@ func TestClearUnfinished(t *testing.T) {
 					case program == "systemd-escape":
 						return []byte("fixture.mount\n"), nil
 					case program == "blkid" && last == "/dev/sdd":
-						return nil, errors.New("blank")
+						if tc.unreadable {
+							return nil, errors.New("input/output error")
+						}
+						return nil, fmt.Errorf("blkid failed: %w", exitCode(2))
 					case program == "blkid" && last == "/dev/sdb":
 						return []byte("99999999-abcd-4bcd-8bcd-123456789abc\n"), nil
 					case program == "blkid": // the system disk too, to prove it is skipped
@@ -241,6 +257,8 @@ func TestClearUnfinished(t *testing.T) {
 						wiped += last
 					case program == "systemctl" && args[0] == "stop" && tc.stopFails:
 						return nil, errors.New("busy")
+					case program == "systemctl" && args[0] == "start" && tc.startFails:
+						return nil, errors.New("mount failed")
 					}
 					return nil, nil
 				},
@@ -273,3 +291,8 @@ func TestClearUnfinished(t *testing.T) {
 		})
 	}
 }
+
+type exitCode int
+
+func (e exitCode) Error() string { return "exit" }
+func (e exitCode) ExitCode() int { return int(e) }

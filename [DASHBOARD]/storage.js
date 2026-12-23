@@ -17,6 +17,7 @@
   const busy = () => sending || uncertain || !!(info && (info.requested || ['working', 'queued'].includes(info.status?.state)));
   const eligible = () => (info?.disks || []).filter(d => d.eligible);
   const chosen = () => eligible().filter(d => selected.get(d.path) === d.identity);
+  const unchanged = () => selected.size === chosen().length;
   const validCount = () => profile === 'single' ? chosen().length === 1 : chosen().length >= profiles[profile].min && chosen().length <= 32;
   function estimate(disks) {
     const sizes = disks.map(d => d.size), total = sizes.reduce((a, b) => a + b, 0);
@@ -32,7 +33,7 @@
     $('storageOverview').innerHTML = `<article class="settings-card storage-bays-card"><div><h4>Disks</h4><p class="muted">${disks.length} connected</p></div>${disks.length ? `<ul class="storage-bays" aria-label="Connected disks">${disks.map(d =>
       `<li class="storage-bay occupied">${diskArt()}<strong>${esc(d.path.replace('/dev/', ''))}</strong><small>${d.system ? 'System' : size(d.size)}</small></li>`).join('')}</ul>` : '<p class="muted">No disks found.</p>'}</article>
     ${pools.length ? pools.map(p => {
-      if (p.state === 'incomplete') return `<article class="settings-card storage-pool"><div class="setting-row"><h4>${esc(p.name)}</h4><span>${busy() ? 'In progress' : 'Not finished'}</span></div><p class="setting-help">${busy() ? 'Your box is working on this storage.' : 'Setting this up did not finish, so it holds no files. Clear it to use its name and disks again.'}</p>${busy() ? '' : `<button class="pill" data-storage-clear="${esc(p.name)}">Clear and start over</button>`}</article>`;
+      if (['incomplete', 'clearing'].includes(p.state)) return `<article class="settings-card storage-pool"><div class="setting-row"><h4>${esc(p.name)}</h4><span>${busy() ? 'In progress' : 'Not finished'}</span></div><p class="setting-help">${busy() ? 'Your box is working on this storage.' : 'Setting this up did not finish, so it holds no files. Clear it to use its name and disks again.'}</p>${busy() ? '' : `<button class="pill" data-storage-clear="${esc(p.name)}">Clear and start over</button>`}</article>`;
       const used = Math.max(0, p.total - p.free), percent = p.total ? Math.min(100, used / p.total * 100) : 0;
       return `<article class="settings-card storage-pool"><div class="setting-row"><h4>${esc(p.name)}</h4><span>${p.mounted ? size(p.free) + ' free' : 'Needs attention'}</span></div><span class="meter meter-wide" role="meter" aria-label="${esc(p.name)} space used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><i style="transform:scaleX(${percent / 100})"></i></span><p class="setting-help">${p.mounted ? `${size(used)} used of ${size(p.total)}` : 'This storage is not connected. Its files have not been changed.'}</p></article>`;
     }).join('') : '<article class="settings-card storage-pool"><div class="setting-row"><h4>Your storage</h4><span>No pools yet</span></div><span class="meter meter-wide"><i></i></span><p class="setting-help">Create storage below to make room for your files.</p></article>'}
@@ -116,7 +117,7 @@
     $('storageEstimate').innerHTML = `<div class="storage-capacity"><strong>${size(cap.usable)} usable</strong><span>${chosen().length} selected</span></div><div class="storage-capacity-bar" aria-hidden="true"><i style="width:${cap.total ? cap.usable / cap.total * 100 : 0}%"></i><i style="width:${cap.total ? cap.protection / cap.total * 100 : 0}%"></i></div><p class="setting-help">${size(cap.usable)} for files · ${size(cap.protection)} for protection${cap.unused ? ' · ' + size(cap.unused) + ' left over' : ''}</p><p class="setting-help">Estimate before formatting and filesystem overhead. Different disk sizes can leave space unused.</p>`;
     $('storageNext').disabled = !validCount();
   }
-  function updateSummary() { $('storageNext').disabled = sending || !erase || !/^[a-z][a-z0-9-]{0,31}$/.test(name) || !validCount(); }
+  function updateSummary() { $('storageNext').disabled = sending || !erase || !unchanged() || !/^[a-z][a-z0-9-]{0,31}$/.test(name) || !validCount(); }
   function progress() {
     const status = job || info?.status || {}, terminal = ['done', 'failed'].includes(status.state);
     $('storageProgressHeading').textContent = status.state === 'done' ? 'Room for what comes next.' : status.state === 'failed' ? 'Let’s check those disks.' : 'Making room for you…';
@@ -126,7 +127,7 @@
     $('storageNext').textContent = terminal ? 'Back to Storage' : 'Keep going in the background';
   }
   async function create() {
-    if (sending || !info?.available || !erase || !validCount() || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) return;
+    if (sending || !info?.available || !erase || !unchanged() || !validCount() || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) return;
     sending = true; updateSummary(); error('');
     previousJob = info.status?.id || '';
     const req = { name, profile, disks: chosen().map(d => d.path), identities: Object.fromEntries(chosen().map(d => [d.path, d.identity])), erase };
@@ -148,6 +149,9 @@
   // The box only clears storage that was never ready, and refuses if it holds files.
   async function clear(name) {
     if (busy()) return;
+    const members = (info.pools.find(p => p.name === name)?.members || []).map(m => `${m.model || 'Disk'} ${m.serial}`.trim());
+    const yes = await JenerFiles.ask({ title: `Clear ${name}?`, body: `This removes the unfinished setup${members.length ? ` from ${members.join(' and ')}` : ''}. It is refused if any file is found.`, yes: 'Clear' });
+    if (!yes || busy()) { overview(); return; }
     let problem = '';
     sending = true;
     try {

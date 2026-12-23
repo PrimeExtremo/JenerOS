@@ -133,7 +133,7 @@ func main() {
 	api.RegisterFiles(mux, "/run/jeneros-files.sock")
 	srv.Register(mux)
 	api.RegisterSSH(mux, access.DefaultPaths)
-	api.RegisterStorage(mux, storage.DefaultPaths)
+	api.RegisterStorage(mux, storage.DefaultPaths, srv.Steady)
 	var firstBoot *setup.Manager
 	if *setupEnabled {
 		firstBoot, err = setup.New(setup.DefaultPaths)

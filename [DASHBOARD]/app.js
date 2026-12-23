@@ -480,6 +480,8 @@ async function renderUpdate() {
 
 async function startUpdate() {
   if (!updateOnline || updateBusy || rollback.pending) return;
+  if (window.JenerFiles && !await JenerFiles.ask({ title: 'Update now?', body: 'Your box downloads the new version and then restarts by itself. Apps stop for a few minutes.', yes: 'Update' })) return;
+  if (!updateOnline || updateBusy || rollback.pending) return;
   updateBusy = true;
   setUpdate('Starting the update…');
   try {

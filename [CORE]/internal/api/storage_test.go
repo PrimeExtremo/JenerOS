@@ -32,7 +32,7 @@ func TestStorageAPI(t *testing.T) {
 	}
 	disks := []storage.Disk{{Path: "/dev/sdb", Eligible: true, Size: storage.MinDiskBytes, Identity: "fixture"}}
 	mux := http.NewServeMux()
-	registerStorage(mux, p, func(context.Context, storage.Paths) ([]storage.Disk, error) { return disks, nil }, func(storage.Paths) (storage.Info, error) { return storage.Info{Disks: disks}, nil })
+	registerStorage(mux, p, func(context.Context, storage.Paths) ([]storage.Disk, error) { return disks, nil }, func(storage.Paths) (storage.Info, error) { return storage.Info{Disks: disks}, nil }, func(h http.HandlerFunc) http.HandlerFunc { return h })
 	sessions := auth.New()
 	w := httptest.NewRecorder()
 	if err := sessions.Issue(w, httptest.NewRequest("GET", "/", nil), "owner"); err != nil {

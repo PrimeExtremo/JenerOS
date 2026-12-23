@@ -21,12 +21,10 @@ func (s *Server) appStart(w http.ResponseWriter, r *http.Request) { s.appAction(
 func (s *Server) appStop(w http.ResponseWriter, r *http.Request)  { s.appAction(w, r, "stop") }
 
 func (s *Server) appAction(w http.ResponseWriter, r *http.Request, action string) {
-	s.actionMu.Lock()
-	defer s.actionMu.Unlock()
-	if s.leaving() {
-		writeError(w, http.StatusConflict, errRestarting)
-		return
-	}
+	s.Steady(func(w http.ResponseWriter, r *http.Request) { s.queueApp(w, r, action) })(w, r)
+}
+
+func (s *Server) queueApp(w http.ResponseWriter, r *http.Request, action string) {
 	id := r.PathValue("id")
 	m, ok := s.cat.Get(id)
 	if !ok {

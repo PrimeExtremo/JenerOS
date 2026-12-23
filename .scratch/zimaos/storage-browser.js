@@ -102,7 +102,7 @@
     posts = []; await start('raid1'); fail = true; click('#storageNext');
     await until(() => !$('storageError').hidden);
     assert(!$('storageErase').checked && $('storageNext').disabled, 'failure requires new review');
-    click('#storageBack'); assert(document.querySelector('input[name="storageDisk"]'), 'can go back after failure');
+    await until(() => { click('#storageBack'); return document.querySelector('input[name="storageDisk"]'); }); // Back works once the refused request has finished
     const cancel = new Event('cancel', { cancelable: true }); $('storageWindow').dispatchEvent(cancel); await closed('Escape closes sheet');
     // Disk replacement after selection never inherits consent or identity.
     fail = false; posts = []; await start('raid1');
@@ -114,9 +114,10 @@
     await JenerStorage.load();
     assert($('storageOverview').textContent.includes('Not finished') && !$('storageOverview').textContent.includes('Its files have not been changed'), 'unfinished storage is named honestly');
     const button = document.querySelector('[data-storage-clear]'); assert(button.getBoundingClientRect().height >= 39.9, 'clear button is big enough');
-    button.click(); button.click(); await until(() => $('storageAvailability').textContent.includes('holds files'));
+    const agree = async () => { await until(() => document.querySelector('.files-ask')); document.querySelector('.files-ask .pill-accent').click(); };
+    button.click(); button.click(); assert(!cleared.length, 'asks before clearing'); await agree(); await until(() => $('storageAvailability').textContent.includes('holds files'));
     assert(cleared.length === 1 && !document.querySelector('[data-storage-clear]').disabled, 'a refused clear can be tried again');
-    fail = false; click('[data-storage-clear]'); await until(() => $('createStorage').disabled && !document.querySelector('[data-storage-clear]'));
+    fail = false; click('[data-storage-clear]'); await agree(); await until(() => $('createStorage').disabled && !document.querySelector('[data-storage-clear]'));
     assert(cleared.join() === 'half-made,half-made' && $('storageOverview').textContent.includes('In progress'), 'clearing blocks other storage work');
     pools = []; requested = false; status = { ...status, state: 'done', message: 'The unfinished storage is cleared.' }; await JenerStorage.load();
     assert(!$('createStorage').disabled, 'the disks can be used again');

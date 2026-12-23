@@ -258,5 +258,5 @@ window.JenerFiles = (() => {
     JenerMotion.open(win);
     load();
   }
-  return { open, add };
+  return { open, add, ask };
 })();

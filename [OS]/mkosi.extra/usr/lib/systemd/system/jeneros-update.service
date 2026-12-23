@@ -5,4 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# A stuck or killed update must not keep "installing", which blocks everything.
+TimeoutStartSec=3h
 ExecStart=/usr/lib/jeneros/update apply
+ExecStopPost=/usr/lib/jeneros/update ended

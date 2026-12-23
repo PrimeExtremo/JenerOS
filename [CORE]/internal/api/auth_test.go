@@ -171,6 +171,7 @@ func TestProductionBoundary(t *testing.T) {
 	if w := authRequest(h, "POST", "/api/future/action", "", "192.168.1.20:99", cookie, true); w.Code != 204 || !reached {
 		t.Fatal("authorized action refused")
 	}
+	srv.powerAt = time.Time{} // a fresh box
 	if w := authRequest(h, "POST", "/api/update", "", "192.168.1.20:99", cookie, true); w.Code != 202 {
 		t.Fatalf("authorized update failed: %d %s", w.Code, w.Body.String())
 	}

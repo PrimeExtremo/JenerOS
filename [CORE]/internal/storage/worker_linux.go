@@ -42,7 +42,35 @@ func atomicJSON(path string, value any) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	if err := os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	return syncDir(filepath.Dir(path))
+}
+
+// A new or renamed file survives a power cut only once its folder is on disk.
+func syncDir(path string) error {
+	d, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
+}
+
+func mountedIn(mounts, path string) bool {
+	for _, line := range strings.Split(mounts, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 5 && fields[4] == path && strings.Contains(line, " - btrfs ") {
+			return true
+		}
+	}
+	return false
+}
+
+func isMounted(path string) (bool, error) {
+	b, err := os.ReadFile("/proc/self/mountinfo")
+	return mountedIn(string(b), path), err
 }
 
 // readPools counts only mounted filesystems. An unmounted directory must never
@@ -75,13 +103,7 @@ func readPools(p Paths) ([]Pool, error) {
 		if !namePattern.MatchString(pool.Name) || pool.Path != filepath.Join(p.Pools, pool.Name) {
 			return nil, errors.New("Invalid storage record")
 		}
-		pool.Mounted = false
-		for _, line := range strings.Split(string(mounts), "\n") {
-			fields := strings.Fields(line)
-			if len(fields) > 5 && fields[4] == pool.Path && strings.Contains(line, " - btrfs ") {
-				pool.Mounted = true
-			}
-		}
+		pool.Mounted = mountedIn(string(mounts), pool.Path)
 		if pool.Mounted {
 			var stat syscall.Statfs_t
 			if err := syscall.Statfs(pool.Path, &stat); err != nil {
@@ -106,13 +128,14 @@ type workerOps struct {
 	discover func(context.Context, Paths) ([]Disk, error)
 	blank    func(context.Context, string) error
 	prepare  func(string) error
+	mounted  func(string) (bool, error)
 }
 
 func Apply(p Paths) error {
 	if os.Geteuid() != 0 {
 		return errors.New("Storage worker requires root.")
 	}
-	return apply(p, workerOps{Run, Discover, blankDevice, filedirs.Prepare})
+	return apply(p, workerOps{Run, Discover, blankDevice, filedirs.Prepare, isMounted})
 }
 
 func apply(p Paths, ops workerOps) (err error) {
@@ -208,6 +231,13 @@ func apply(p Paths, ops workerOps) (err error) {
 		return err
 	}
 	pool := Pool{Name: job.Name, Profile: job.Profile, UUID: id, Path: filepath.Join(p.Pools, job.Name), State: "incomplete"}
+	for _, path := range job.Disks {
+		for _, d := range disks {
+			if d.Path == path {
+				pool.Members = append(pool.Members, Member{d.Model, d.Serial, d.Size})
+			}
+		}
+	}
 	unitName, err := mountUnit(ctx, pool.Path, ops)
 	if err != nil {
 		return err
@@ -306,10 +336,16 @@ func apply(p Paths, ops workerOps) (err error) {
 		return err
 	}
 	_, err = u.WriteString(unit)
+	if err == nil {
+		err = u.Sync()
+	}
 	if e := u.Close(); err == nil {
 		err = e
 	}
 	if err != nil {
+		return err
+	}
+	if err := syncDir(p.Units); err != nil {
 		return err
 	}
 	if _, err := ops.run(ctx, "btrfs", append([]string{"device", "scan"}, job.Disks...)...); err != nil {
@@ -395,6 +431,46 @@ func onlyEmptyFolders(path string) error {
 	return nil
 }
 
+var errUnchecked = errors.New("It could not be opened to check that it is empty, so nothing was changed.")
+
+// ownDisks finds the disks that carry this creation's filesystem ID. Every disk
+// chosen back then must be here: one that comes back later would hold leftovers
+// that nothing could clear any more.
+func ownDisks(ctx context.Context, pool Pool, disks []Disk, ops workerOps) ([]string, error) {
+	left := slices.Clone(disks)
+	for _, m := range pool.Members {
+		i := slices.IndexFunc(left, func(d Disk) bool { return !d.System && Member{d.Model, d.Serial, d.Size} == m })
+		if i < 0 {
+			return nil, fmt.Errorf("Connect the disk %s first. Nothing was changed.", strings.TrimSpace(m.Model+" "+m.Serial))
+		}
+		left = slices.Delete(left, i, i+1)
+	}
+	var own []string
+	if pool.UUID == "" {
+		return own, nil
+	}
+	for _, d := range disks {
+		if d.System || !diskPattern.MatchString(d.Path) {
+			continue
+		}
+		id, err := ops.run(ctx, "blkid", "-p", "-s", "UUID", "-o", "value", d.Path)
+		var exit interface{ ExitCode() int }
+		if errors.As(err, &exit) && exit.ExitCode() == 2 {
+			continue // no filesystem on it
+		}
+		if err != nil {
+			if slices.Contains(pool.Members, Member{d.Model, d.Serial, d.Size}) {
+				return nil, errors.New("A disk could not be read. Nothing was changed.")
+			}
+			continue
+		}
+		if strings.TrimSpace(string(id)) == pool.UUID {
+			own = append(own, d.Path)
+		}
+	}
+	return own, nil
+}
+
 // clearUnfinished frees the name and disks of a creation that never became
 // ready. Only a disk carrying this creation's own filesystem ID is wiped. The
 // record goes last, so an interrupted cleanup can be run again.
@@ -413,11 +489,29 @@ func clearUnfinished(ctx context.Context, p Paths, name string, ops workerOps) e
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if hasUnit {
-		// Connect it when possible, only to see that it is empty.
-		_, _ = ops.run(ctx, "systemctl", "start", unitName)
+	disks, err := ops.discover(ctx, p)
+	if err != nil {
+		return err
+	}
+	own, err := ownDisks(ctx, pool, disks, ops)
+	if err != nil {
+		return err
+	}
+	// It may have been connected once, so look inside before wiping. A cleanup
+	// that already looked and was cut off cannot connect it again.
+	if hasUnit && len(own) > 0 && pool.State != "clearing" {
+		if _, err := ops.run(ctx, "systemctl", "start", unitName); err != nil {
+			return errUnchecked
+		}
+		if on, err := ops.mounted(pool.Path); err != nil || !on {
+			return errUnchecked
+		}
 	}
 	if err := onlyEmptyFolders(pool.Path); err != nil {
+		return err
+	}
+	pool.State = "clearing"
+	if err := atomicJSON(filepath.Join(p.Records, name+".json"), pool); err != nil {
 		return err
 	}
 	if hasUnit {
@@ -429,27 +523,13 @@ func clearUnfinished(ctx context.Context, p Paths, name string, ops workerOps) e
 	if err := os.Remove(pool.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if pool.UUID != "" {
-		disks, err := ops.discover(ctx, p)
-		if err != nil {
+	for _, path := range own {
+		// No --force: wipefs refuses a disk that is in use.
+		if _, err := ops.run(ctx, "wipefs", "--all", path); err != nil {
 			return err
 		}
-		for _, d := range disks {
-			if d.System || !diskPattern.MatchString(d.Path) {
-				continue
-			}
-			// blkid also fails for a disk without any filesystem.
-			id, err := ops.run(ctx, "blkid", "-p", "-s", "UUID", "-o", "value", d.Path)
-			if err != nil || strings.TrimSpace(string(id)) != pool.UUID {
-				continue
-			}
-			// No --force: wipefs refuses a disk that is in use.
-			if _, err := ops.run(ctx, "wipefs", "--all", d.Path); err != nil {
-				return err
-			}
-			// The kernel may not know this disk, which is fine.
-			_, _ = ops.run(ctx, "btrfs", "device", "scan", "--forget", d.Path)
-		}
+		// The kernel may not know this disk, which is fine.
+		_, _ = ops.run(ctx, "btrfs", "device", "scan", "--forget", path)
 	}
 	if hasUnit {
 		if _, err := ops.run(ctx, "systemctl", "disable", unitName); err != nil {

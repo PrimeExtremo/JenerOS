@@ -12,6 +12,19 @@ write() { # file json
 status() { # state version
     write status.json "{\"state\":\"$1\",\"version\":\"$2\",\"time\":\"$(date -Is)\"}"
 }
+# Storage and app jobs must never be cut off by our restart.
+working() {
+    [ -e /run/jeneros/storage.request ] && return 0
+    for unit in jeneros-storage-create jeneros-apps; do
+        [ "$(systemctl show -P ActiveState "$unit.service")" = activating ] && return 0
+    done
+    return 1
+}
+# systemd runs this after "apply" ended in any way, also when it was killed.
+if [ "${1:-}" = ended ]; then
+    grep -qs '"state":"installing"' "$DIR/status.json" && status failed "$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$DIR/status.json")"
+    exit 0
+fi
 request=/run/jeneros/check.request
 [ "${1:-}" = apply ] && request=/run/jeneros/update.request
 
@@ -59,7 +72,14 @@ apply)
     # Never leave "installing" behind: it would block every later try.
     trap 'status failed "$new"; exit 1' HUP INT TERM
     status installing "$new"
-    if "$SYSUPDATE" update && status rebooting "$new" && systemctl reboot; then
+    if ! "$SYSUPDATE" update; then status failed "$new"; exit 1; fi
+    tries=0
+    while working; do
+        tries=$((tries + 1))
+        [ "$tries" -le 300 ] || { status failed "$new"; exit 1; }
+        sleep 5
+    done
+    if status rebooting "$new" && systemctl reboot; then
         exit 0
     fi
     status failed "$new"

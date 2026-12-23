@@ -140,6 +140,10 @@ func (s *Server) updateInfo(w http.ResponseWriter, r *http.Request) {
 func (s *Server) updateStart(w http.ResponseWriter, r *http.Request) {
 	s.actionMu.Lock()
 	defer s.actionMu.Unlock()
+	if err := s.restartBlocked(); err != nil {
+		writeError(w, http.StatusConflict, err)
+		return
+	}
 	if err := update.Request(s.updates); err != nil {
 		code := http.StatusInternalServerError
 		if errors.Is(err, update.ErrBusy) {
@@ -154,6 +158,10 @@ func (s *Server) updateStart(w http.ResponseWriter, r *http.Request) {
 func (s *Server) rollbackStart(w http.ResponseWriter, r *http.Request) {
 	s.actionMu.Lock()
 	defer s.actionMu.Unlock()
+	if err := s.restartBlocked(); err != nil {
+		writeError(w, http.StatusConflict, err)
+		return
+	}
 	if err := update.RequestRollback(s.updates); err != nil {
 		code := http.StatusInternalServerError
 		if errors.Is(err, update.ErrBusy) {

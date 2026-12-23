@@ -5,12 +5,13 @@ const base = path.resolve('.scratch/setup/fixtures-update');
 const rel = p => path.relative(process.cwd(), p).replace(/\\/g, '/');
 const helper = name => fs.readFileSync('[OS]/mkosi.extra/usr/lib/jeneros/' + name, 'utf8');
 
-function run(name, script, args, mocks) {
+function run(name, script, args, mocks, before = '') {
   const dir = path.join(base, name);
   for (const d of ['bin', 'run', 'status', 'esp']) fs.mkdirSync(path.join(dir, d), { recursive: true });
   for (const f of ['update.request', 'check.request']) fs.writeFileSync(path.join(dir, 'run', f), '');
-  const all = { flock: 'exit 0', systemctl: 'echo "$*" >> "$LOG"', curl: 'echo 200', sleep: 'exit 0', sysupdate: 'case $1 in check-new) echo 9.9.9;; esac', bless: 'echo "$*" >> "$LOG"; echo indeterminate', ...mocks };
+  const all = { flock: 'exit 0', systemctl: 'case $1 in show) echo inactive;; *) echo "$*" >> "$LOG";; esac', curl: 'echo 200', sleep: 'exit 0', sysupdate: 'case $1 in check-new) echo 9.9.9;; esac', bless: 'echo "$*" >> "$LOG"; echo indeterminate', ...mocks };
   for (const [k, v] of Object.entries(all)) fs.writeFileSync(path.join(dir, 'bin', k), '#!/bin/sh\n' + v + '\n', { mode: 0o755 });
+  if (before) fs.writeFileSync(path.join(dir, 'status', 'status.json'), before);
   const text = `PATH='${rel(path.join(dir, 'bin'))}':"$PATH"\nLOG='${rel(path.join(dir, 'log'))}'\nexport PATH LOG\n: > "$LOG"\n` + helper(script)
     .replaceAll('/usr/lib/systemd/systemd-sysupdate', rel(path.join(dir, 'bin/sysupdate')))
     .replaceAll('/usr/lib/systemd/systemd-bless-boot', rel(path.join(dir, 'bin/bless')))
@@ -41,6 +42,18 @@ try {
   assert.equal(r.status.state, 'failed', 'a failed restart must not block later updates');
   r = run('stopped', 'update', ['apply'], { sysupdate: 'case $1 in check-new) echo 9.9.9;; update) kill -TERM $PPID; exit 1;; esac' });
   assert.equal(r.status.state, 'failed', 'an interrupted install must not look busy forever');
+
+  // A restart waits for storage and app jobs, and gives up instead of cutting them off.
+  r = run('waits', 'update', ['apply'], { systemctl: 'case $1 in show) if [ -e "$LOG.done" ]; then echo inactive; else echo activating; fi;; *) echo "$*" >> "$LOG";; esac', sleep: 'echo waited >> "$LOG"; : > "$LOG.done"' });
+  assert.deepEqual(r.log.trim().split('\n'), ['waited', 'reboot']);
+  r = run('never-idle', 'update', ['apply'], { systemctl: 'case $1 in show) echo activating;; *) echo "$*" >> "$LOG";; esac', sleep: 'kill -TERM $PPID' });
+  assert.equal(r.status.state, 'failed'); assert.doesNotMatch(r.log, /reboot/, 'never restart over a running job');
+  // systemd calls "ended" even after a kill that no trap can catch.
+  r = run('killed', 'update', ['ended'], {}, '{"state":"installing","version":"9.9.9","time":"x"}');
+  assert.deepEqual([r.code, r.status.state, r.status.version], [0, 'failed', '9.9.9']);
+  r = run('ended-well', 'update', ['ended'], {}, '{"state":"rebooting","version":"9.9.9","time":"x"}');
+  assert.equal(r.status.state, 'rebooting');
+  assert.match(fs.readFileSync('[OS]/mkosi.extra/usr/lib/systemd/system/jeneros-update.service', 'utf8'), /^TimeoutStartSec=3h\n[^]*^ExecStopPost=\/usr\/lib\/jeneros\/update ended$/m);
 
   // The server answers but its files cannot be trusted: say so.
   r = run('unverified', 'update', ['check'], { sysupdate: 'exit 1' });

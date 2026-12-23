@@ -68,6 +68,14 @@ type Pool struct {
 	Total   uint64 `json:"total"`
 	Free    uint64 `json:"free"`
 	Mounted bool   `json:"mounted"`
+	// Members are the disks chosen at creation, by what survives a restart.
+	Members []Member `json:"members,omitempty"`
+}
+
+type Member struct {
+	Model  string `json:"model"`
+	Serial string `json:"serial"`
+	Size   uint64 `json:"size"`
 }
 
 type Info struct {
@@ -364,7 +372,7 @@ func unfinished(p Paths, name string) (Pool, error) {
 	if err := json.Unmarshal(b, &pool); err != nil {
 		return pool, err
 	}
-	if pool.Name != name || pool.Path != filepath.Join(p.Pools, name) || pool.State != "incomplete" {
+	if pool.Name != name || pool.Path != filepath.Join(p.Pools, name) || (pool.State != "incomplete" && pool.State != "clearing") {
 		return pool, ErrFinished
 	}
 	return pool, nil
