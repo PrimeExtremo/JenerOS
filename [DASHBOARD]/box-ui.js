@@ -24,7 +24,7 @@ document.addEventListener('keydown', (e) => {
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
   const here = document.activeElement;
-  if (here?.matches('input, textarea, select')) return;
+  if (here?.matches('input:not([type="checkbox"]), textarea, select')) return;
   const dialogs = [...document.querySelectorAll('dialog[open]')];
   const scope = dialogs[dialogs.length - 1] || document;
   const items = [...scope.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled)')].filter(el => el !== here && el.getClientRects().length);

@@ -74,7 +74,7 @@ button { font: inherit; color: inherit; }
 a { color: inherit; }
 
 /* Big, warm focus ring so a TV remote user always sees where they are. */
-:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; border-radius: 14px; }
+:focus-visible { outline: 4px solid var(--accent-ink); outline-offset: 3px; border-radius: 14px; }
 
 .skip {
   position: absolute; left: 16px; top: -60px; z-index: 20;

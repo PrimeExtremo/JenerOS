@@ -32,6 +32,7 @@ window.JenerStore = (() => {
   let win, sheet, apps = [], sample = false, loaded = false, loading;
   let view = { page: 'discover' }, back = [], query = '';
   const installs = {};
+  const refused = {};
   let snapshot = null, pollTimer = null, manage = null, submitting = false, offline = false;
   const apiFetch = (url, options) => window.JenerSession ? JenerSession.fetch(url, options) : fetch(url, options);
   const pending = () => submitting || snapshot?.progress && !['', 'done', 'failed'].includes(snapshot.progress.stage);
@@ -156,6 +157,8 @@ window.JenerStore = (() => {
           else { delete a.runtime; a.status = 'not-installed'; }
           delete installs[a.id];
         }
+        // Your box refused this. It stays until the next try, not until the next reading.
+        for (const id of Object.keys(refused)) installs[id] = { state: 'error', message: refused[id] };
         const p = snapshot.progress;
         if (p?.app) installs[p.app] = { state: p.stage === 'failed' ? 'error' : p.stage === 'done' ? 'done' : 'installing', progress: Math.max(0, Math.min(100, Number(p.percent) || 0)), message: p.message };
         if (!snapshot.available) notice('App management is not ready. Readings may be out of date.');
@@ -168,7 +171,8 @@ window.JenerStore = (() => {
       loaded = true; loading = null;
       if (win.open) render(false);
       clearTimeout(pollTimer);
-      if (win.open && !document.hidden) pollTimer = setTimeout(load, 3000);
+      // Follow a running change after the store closes, so Home shows how it ended.
+      if ((win.open || pending()) && !document.hidden) pollTimer = setTimeout(load, 3000);
     })();
     return loading;
   }
@@ -344,7 +348,7 @@ ${shots.length ? `<section class="store-section" aria-labelledby="storeShots"><h
     const rows = mine.map(a => `<tr><th scope="row"><button class="store-cell-app store-row" data-store-app="${esc(a.id)}">${appIcon(a)}${esc(a.name)}</button></th>
   <td data-label="Status"><span class="store-status store-status-${a.status === 'running' ? 'on' : 'off'}">${statusText(a)}</span></td>
   <td data-label="Port">${esc(a.runtime?.port || a.web?.host || 'Unavailable')}</td><td data-label="Uptime">${a.status === 'running' && a.runtime?.uptimeSec ? awake(a.runtime.uptimeSec) : dash}</td><td data-label="Memory">${a.status === 'running' ? size(Math.round((a.runtime?.memoryBytes || 0) / 1048576)) : dash}</td><td data-label="CPU">${a.status === 'running' && Number.isFinite(a.runtime?.cpuPercent) ? `${a.runtime.cpuPercent.toFixed(1)}%` : dash}</td>
-  <td data-label="Actions">${actions(a)}${a.runtime?.message ? `<p class="store-help">${esc(a.runtime.message)}</p>` : ''}</td></tr>`).join('');
+  <td data-label="Actions">${actions(a)}${refused[a.id] || a.runtime?.message ? `<p class="store-help">${esc(refused[a.id] || a.runtime.message)}</p>` : ''}</td></tr>`).join('');
     return `<p class="section-caption">Apps on this box. CPU shows usage across all cores. Uninstall keeps your files unless you choose to delete them.</p>
 <div class="store-table-wrap store-panel"><table class="store-table"><caption class="sr-only">Installed apps</caption>
 <thead><tr><th scope="col">App</th><th scope="col">Status</th><th scope="col">Port</th><th scope="col">Uptime</th><th scope="col">Memory</th><th scope="col">CPU</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
@@ -355,13 +359,13 @@ ${shots.length ? `<section class="store-section" aria-labelledby="storeShots"><h
     const url = a.status === 'running' && safeURL(a.runtime?.url);
     const disabled = pending() || offline || !snapshot?.available ? ' disabled' : '';
     return `${url ? `<a class="pill" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> ${esc(a.name)}</span></a>` : ''}
-<button class="pill" data-store-power="${a.status === 'running' ? 'stop' : 'start'}" data-app-id="${esc(a.id)}"${disabled}>${a.status === 'running' ? 'Stop' : 'Start'}<span class="sr-only"> ${esc(a.name)}</span></button>
+${(a.status === 'error' ? ['stop', 'start'] : [a.status === 'running' ? 'stop' : 'start']).map(way => `<button class="pill" data-store-power="${way}" data-app-id="${esc(a.id)}"${disabled}>${way === 'stop' ? 'Stop' : 'Start'}<span class="sr-only"> ${esc(a.name)}</span></button>`).join('')}
 <button class="pill" data-store-remove="${esc(a.id)}"${disabled}>Uninstall<span class="sr-only"> ${esc(a.name)}</span></button>`;
   }
 
   async function changeApp(id, action, options = {}) {
     if (pending() || sample || offline || !snapshot?.available) return false;
-    submitting = true;
+    submitting = true; delete refused[id];
     installs[id] = { state: 'busy', message: 'Asking your box...' };
     render(false);
     try {
@@ -378,6 +382,7 @@ ${shots.length ? `<section class="store-section" aria-labelledby="storeShots"><h
       return true;
     } catch (error) {
       installs[id] = { state: 'error', message: error.message || 'Could not reach your box. Check My Apps before trying again.' };
+      refused[id] = installs[id].message;
       notice(installs[id].message);
       if (manage?.open) manage.querySelector('[data-manage-status]').textContent = installs[id].message;
       return false;
@@ -419,7 +424,7 @@ ${action === 'install' ? '<p>Choose where this app keeps its files.</p><label fo
     motion().open(manage);
     if (action === 'install') {
       try {
-        const res = await apiFetch('/api/storage', { cache: 'no-store' });
+        const res = await apiFetch('/api/storage', { cache: 'no-store', signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(10000) : undefined });
         if (!res.ok) throw new Error('Could not check storage. Close this sheet and try again.');
         const data = await res.json();
         const pools = (data.pools || []).filter(p => p.mounted && p.state === 'ready');

@@ -124,7 +124,7 @@
 .store-field { display: grid; gap: 5px; min-width: 0; }
 .store-field label { font-size: .8rem; font-weight: 600; }
 .store-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.store-sheet input:not([type="radio"]), .store-sheet select, .store-sheet textarea { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: .85rem; }
+.store-sheet input:not([type="radio"]):not([type="checkbox"]), .store-sheet select, .store-sheet textarea { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: .85rem; }
 .store-sheet textarea { resize: vertical; line-height: 1.5; }
 #customYaml, #customEnv, #customImage, #customPath { font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; font-size: .8rem; }
 .store-sheet [aria-invalid="true"] { border-color: var(--accent-ink); }

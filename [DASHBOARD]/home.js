@@ -101,7 +101,7 @@
   };
   toggle.addEventListener('click', () => showSearch(form.hidden));
   document.addEventListener('keydown', e => {
-    if (e.key === '/' && form.hidden && !document.activeElement?.matches('input, textarea, select') && !document.querySelector('dialog[open]')) showSearch(true);
+    if (e.key === '/' && form.hidden && !document.activeElement?.matches('input, textarea, select') && !document.querySelector('dialog[open]')) { e.preventDefault(); showSearch(true); }
     if (e.key === 'Escape' && !form.hidden && document.activeElement === $('appSearch') && !$('appSearch').value) { showSearch(false); toggle.focus(); }
   }, true);
 

@@ -188,6 +188,7 @@
     paint(item.ctx, size, model(item.canvas.dataset.model), turn, still && !item.slow ? item.rest : arrive(item, now));
     // A slow computer keeps the finished picture instead of a stuttering one.
     if (performance.now() - began > 28 && now - item.shown > 700 && ++item.late > 6) item.slow = true;
+    else if (performance.now() - began < 14) item.late = 0; // one busy moment is not a slow computer
     item.done = still && now - item.shown > 650 || calm();
   }
   function tick(now) {
