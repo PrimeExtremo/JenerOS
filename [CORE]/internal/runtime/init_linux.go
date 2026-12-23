@@ -30,12 +30,14 @@ func Init(p Paths) error {
 	selection := filepath.Join(p.Private, "incus-pool")
 	b, err := os.ReadFile(selection)
 	pool := strings.TrimSpace(string(b))
-	if errors.Is(err, os.ErrNotExist) {
+	// Older versions could leave this file empty after a power cut.
+	resumed := err == nil && pool != ""
+	if errors.Is(err, os.ErrNotExist) || err == nil && pool == "" {
 		pool, err = choosePool(p, "")
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(selection, []byte(pool+"\n"), 0o600); err != nil {
+		if err := atomicFile(selection, []byte(pool+"\n"), 0o600); err != nil {
 			return err
 		}
 	} else if err != nil {
@@ -76,10 +78,8 @@ func Init(p Paths) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	for _, path := range []string{"/1.0/storage-pools/jeneros", "/1.0/networks/incusbr0"} {
-		if err := c.call(ctx, "GET", path, nil, nil); !missing(err) {
-			return errors.New("The app engine already has storage or a bridge. Review it before initializing JenerOS apps.")
-		}
+	if err := checkUnused(ctx, c, source, resumed); err != nil {
+		return err
 	}
 	preseed, err := os.ReadFile("/usr/lib/jeneros/incus-preseed.json")
 	if err != nil {
@@ -124,8 +124,31 @@ func Init(p Paths) error {
 		log.Printf("incus admin init failed: %v: %s", err, reason)
 		return errors.New("Could not prepare the app engine. Check Incus and storage.")
 	}
-	if err := os.WriteFile(marker, []byte("initialized\n"), 0o600); err != nil {
+	if err := atomicFile(marker, []byte("initialized\n"), 0o600); err != nil {
 		return err
 	}
 	return os.WriteFile(p.Ready, []byte("ready\n"), 0o644)
+}
+
+// checkUnused refuses an app engine that someone else set up. After a first start
+// that was cut short (resumed), it accepts what that start had already made, and
+// the preseed runs again.
+func checkUnused(ctx context.Context, c *client, source string, resumed bool) error {
+	for _, path := range []string{"/1.0/storage-pools/jeneros", "/1.0/networks/incusbr0"} {
+		var found struct {
+			Config map[string]string `json:"config"`
+		}
+		err := c.call(ctx, "GET", path, nil, &found)
+		if missing(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		pool := strings.Contains(path, "storage-pools")
+		if !resumed || pool && found.Config["source"] != source {
+			return errors.New("The app engine already has storage or a bridge. Review it before initializing JenerOS apps.")
+		}
+	}
+	return nil
 }
