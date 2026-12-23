@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-wallpaper="ribbon">
+<html lang="en" data-theme="dark" data-wallpaper="sky">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -17,6 +17,9 @@
   <link rel="stylesheet" href="shine.css">
   <link rel="stylesheet" href="home.css">
   <link rel="stylesheet" href="glass-os.css">
+  <link rel="stylesheet" href="pixel.css">
+  <link rel="stylesheet" href="files.css">
+  <script src="models.js" defer></script>
   <script src="onboarding-shine.js" defer></script>
 </head>
 <body class="desktop is-arriving">
@@ -24,6 +27,7 @@
   <div class="desktop-wallpaper" aria-hidden="true"></div>
   <div class="home-glow" aria-hidden="true"></div>
   <div class="home-grain" aria-hidden="true"></div>
+  <canvas class="home-model" data-model="house" aria-hidden="true"></canvas>
   <header class="desktop-bar home-bar">
     <span id="hostPill" class="connection-label">Connecting…</span>
     <button class="pill pill-accent" id="barUpdate" hidden></button>
@@ -88,13 +92,13 @@
         <button data-settings="account"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-person"/></svg>Account</button>
       </nav><button class="power-button" data-settings="power"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-power"/></svg><span>Power</span></button>
     </aside>
-    <div class="settings-body"><header class="window-header"><h3 id="settingsPageTitle" tabindex="-1">General</h3><button class="icon-button" id="closeSettings" aria-label="Close settings"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div class="settings-body"><canvas class="panel-model" id="panelModel" data-model="j" aria-hidden="true"></canvas><header class="window-header"><h3 id="settingsPageTitle" tabindex="-1">General</h3><button class="icon-button" id="closeSettings" aria-label="Close settings"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></header>
       <p class="window-feedback" id="settingsFeedback" role="status" hidden></p>
       <div class="settings-scroll">
         <section data-settings-panel="general">
           <article class="settings-card device-card"><div><h4 id="deviceName">JenerOS</h4><p class="device-address"><span class="status-dot"></span>LAN <span id="deviceIP">—</span></p><button class="text-button" id="deviceInfo" aria-expanded="false" aria-controls="facts">Device info <span aria-hidden="true">↗</span></button></div><svg class="device-mark" viewBox="0 0 512 512" aria-hidden="true"><use href="#j-mark"/></svg><dl class="facts device-facts" id="facts" hidden></dl></article>
           <article class="settings-card update" aria-live="polite"><div class="setting-row version-row"><span>JenerOS <span class="tag">Free, for everyone</span></span><strong id="osVersion">JenerOS</strong></div><p class="update-text" id="updateText">Checking for updates…</p><div class="row"><button class="pill pill-accent" id="updateBtn" hidden>Update now</button><button class="pill" id="checkBtn" disabled>Check now</button><button class="pill" id="rollbackBtn" disabled>Start previous version</button></div><p class="note" id="rollbackMessage" role="status"></p></article>
-          <article class="settings-card"><div class="setting-row"><label for="appearance">Appearance</label><select id="appearance"><option value="dark">Warm dark</option><option value="light">Cream light</option></select></div><fieldset class="wallpaper-picker"><legend>Wallpaper</legend><label><input type="radio" name="wallpaper" value="ribbon"><span class="wallpaper-swatch swatch-ribbon"></span><span>Ember ribbons</span></label><label><input type="radio" name="wallpaper" value="dune"><span class="wallpaper-swatch swatch-dune"></span><span>Quiet dunes</span></label><label><input type="radio" name="wallpaper" value="plain"><span class="wallpaper-swatch swatch-plain"></span><span>Plain paper</span></label></fieldset></article>
+          <article class="settings-card"><div class="setting-row"><label for="appearance">Appearance</label><select id="appearance"><option value="dark">Warm dark</option><option value="light">Cream light</option></select></div><fieldset class="wallpaper-picker"><legend>Wallpaper</legend><label><input type="radio" name="wallpaper" value="sky"><span class="wallpaper-swatch swatch-sky"></span><span>Pixel sky</span></label><label><input type="radio" name="wallpaper" value="ribbon"><span class="wallpaper-swatch swatch-ribbon"></span><span>Ember ribbons</span></label><label><input type="radio" name="wallpaper" value="dune"><span class="wallpaper-swatch swatch-dune"></span><span>Quiet dunes</span></label><label><input type="radio" name="wallpaper" value="plain"><span class="wallpaper-swatch swatch-plain"></span><span>Plain paper</span></label></fieldset></article>
           <article class="settings-card setting-list"><div class="setting-row"><label for="language">Language</label><select id="language" disabled><option>English</option></select></div><div class="setting-row"><label for="timezone">Clock timezone</label><select id="timezone"><option value="local">This browser's timezone</option><option value="UTC">UTC</option><option value="America/New_York">America / New York</option><option value="America/Chicago">America / Chicago</option><option value="America/Denver">America / Denver</option><option value="America/Los_Angeles">America / Los Angeles</option><option value="Europe/London">Europe / London</option><option value="Europe/Paris">Europe / Paris</option><option value="Asia/Tokyo">Asia / Tokyo</option><option value="Australia/Sydney">Australia / Sydney</option></select></div><div class="setting-row"><label for="timeFormat">Time format</label><select id="timeFormat"><option value="24">24-hour</option><option value="12">12-hour</option></select></div><p class="setting-help">Appearance and clock choices are saved in this browser. More languages are on the way.</p></article>
           <article class="settings-card setting-list"><div class="setting-row"><span>Disk standby</span><span class="muted">Coming later</span></div><div class="setting-row"><span>Battery backup (UPS)</span><span class="muted">Coming later</span></div><div class="setting-row"><label for="sshToggle">Developer access · SSH</label><input type="checkbox" role="switch" id="sshToggle" disabled></div><p class="setting-help" id="sshNote">Checking developer access…</p></article>
         </section>
@@ -201,6 +205,7 @@
   <script src="desktop-metrics.js"></script>
   <script src="store.js"></script>
   <script src="storage.js"></script>
+  <script src="files.js"></script>
   <script src="app.js"></script>
   <script src="home.js"></script>
 </body>

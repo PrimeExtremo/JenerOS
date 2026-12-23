@@ -13,12 +13,10 @@ const SAMPLE_STORE = [
   { id: 'relay', name: 'Relay', upstream: 'AdGuard Home', tagline: 'Blocks ads and trackers for every device on your network.', status: 'not-installed' },
 ];
 const BUILTIN_TILES = [
-  { id: 'files', name: 'Files', icon: 'files', soon: 'Your folders, together in one place. File browsing is coming soon.' },
+  { id: 'files', name: 'Files', icon: 'files' },
   { id: 'catalog', name: 'App Store', icon: 'apps' },
   { id: 'settings', name: 'Settings', icon: 'system' },
   { id: 'photos', name: 'Photos', icon: 'photos', soon: 'A home for every memory. Photo browsing and backup are coming soon.' },
-  { id: 'backup', name: 'Backup', icon: 'backup', soon: 'Keep another copy of the things you love. Backup tools are coming soon.' },
-  { id: 'machines', name: 'Machines', icon: 'machines', soon: 'Room for another computer inside your box. Virtual machines are coming soon.' },
 ];
 // Motion helpers (.scratch/motion/BRIEF.md). Timing comes from the CSS tokens.
 // Every helper falls back to an instant change when animation is unavailable,
@@ -320,6 +318,7 @@ function openCatalog() {
 function openApp(id) {
   if (id === 'settings') return openSettings('general');
   if (id === 'catalog') return openCatalog();
+  if (id === 'files') return JenerFiles.open();
   JenerUI.close($('settingsWindow'));
   const builtin = BUILTIN_TILES.find(t => t.id === id);
   const app = appCatalog.find(a => a.id === id);
@@ -346,6 +345,7 @@ function openSettings(page = 'general') {
     if (button.dataset.settings === page) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   });
   $('settingsPageTitle').textContent = titles[page];
+  $('panelModel').dataset.model = { storage: 'disk', network: 'globe', apps: 'apps', account: 'person', power: 'power' }[page] || 'j';
   if (page === 'storage' && window.JenerStorage) JenerStorage.load();
   JenerMotion.open(win);
   win.querySelector('.settings-scroll').scrollTop = 0;

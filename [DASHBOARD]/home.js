@@ -71,7 +71,12 @@
     const now = new Date(), h = now.getHours();
     const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     const owner = $('ownerName')?.textContent.trim();
-    put('homeGreeting', owner && owner !== 'Owner' ? `${part}, ${owner}` : part);
+    const named = owner && owner !== 'Owner' ? owner : '';
+    if ($('homeGreeting').textContent !== (named ? `${part}, ${named}` : part)) {
+      const em = document.createElement('em');
+      em.className = 'em'; em.textContent = named;
+      $('homeGreeting').replaceChildren(named ? `${part}, ` : part, ...(named ? [em] : []));
+    }
     put('homeDate', $('clockDate').textContent.replace(/, \d{4}$/, ''));
     document.querySelectorAll('[data-bar-from]').forEach(bar => { bar.style.width = (num(bar.dataset.barFrom) ?? 0) + '%'; });
     const disk = $('diskMeter').getAttribute('aria-valuenow');

@@ -65,6 +65,7 @@ jobs:
             .scratch/setup/check-kiosk-fallback.cjs \
             .scratch/setup/check-unit-ordering.cjs \
             .scratch/apps/check-apps.cjs \
+            .scratch/files/check-files.cjs \
             .scratch/setup/check-validation.cjs \
             .scratch/setup/check-icons-public.cjs \
             .scratch/zimaos/check-desktop.cjs \

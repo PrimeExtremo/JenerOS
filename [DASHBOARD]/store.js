@@ -67,7 +67,7 @@ window.JenerStore = (() => {
     </nav>
     <button class="power-button" data-store-custom>${use('i-store-code')}<span>Custom install</span></button>
   </aside>
-  <div class="settings-body">
+  <div class="settings-body"><canvas class="panel-model" data-model="apps" aria-hidden="true"></canvas>
     <header class="window-header">
       <div class="store-heading"><button class="icon-button" data-store-back aria-label="Back" hidden>${use('i-store-back')}</button><h3 id="storePageTitle" tabindex="-1">Discover</h3></div>
       <button class="icon-button" data-store-close aria-label="Close App Store">${use('i-close')}</button>
@@ -111,6 +111,7 @@ window.JenerStore = (() => {
   </form>
 </dialog>`);
     win = document.getElementById('storeWindow');
+    window.JenerModels?.mount(win.querySelector('.panel-model'));
     sheet = document.getElementById('storeCustom');
     window.JenerSheets?.addGrabber(win);
     window.JenerSheets?.addGrabber(sheet);
