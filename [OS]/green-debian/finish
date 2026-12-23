@@ -1,0 +1,72 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(dpkg --print-architecture) == arm64 ]]
+mkdir -p /etc/apt/sources.list.d /etc/systemd/network /etc/repart.d /boot/firmware
+# mkosi writes its own list, which would repeat these entries.
+rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
+cat > /etc/apt/sources.list.d/debian.sources <<EOF
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main contrib non-free-firmware
+
+Types: deb
+URIs: https://security.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free-firmware
+EOF
+cat > /etc/cloud/cloud.cfg.d/99-green.cfg <<EOF
+datasource_list: [ NoCloud, None ]
+users: []
+disable_root: true
+ssh_deletekeys: true
+ssh_pwauth: false
+network: {config: disabled}
+growpart: {mode: 'off'}
+resize_rootfs: false
+apt: {preserve_sources_list: true}
+EOF
+cat > /etc/systemd/network/10-ethernet.network <<EOF
+[Match]
+Type=ether
+Kind=!*
+
+[Network]
+DHCP=yes
+EOF
+ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+systemctl enable systemd-networkd systemd-resolved systemd-timesyncd ssh
+rm -f /etc/ssh/ssh_host_*
+: > /etc/machine-id
+passwd -l root
+
+printf '[Partition]\nType=root-arm64\n' > /etc/repart.d/50-root.conf
+unit=/etc/systemd/system/systemd-growfs-root.service.d
+mkdir -p "$unit"
+printf '[Unit]\nWants=systemd-repart.service\nAfter=systemd-repart.service\n' > "$unit/repart.conf"
+cat >> /etc/initramfs-tools/modules <<EOF
+mmc_block
+i2c-rk3x
+rk808-regulator
+fixed
+io-domain
+dw_mmc
+dw_mmc-rockchip
+phy-rockchip-naneng-combphy
+sdhci-pci
+vfat
+nls_cp437
+nls_ascii
+ext4
+EOF
+kernels=(/lib/modules/*-arm64)
+[[ ${#kernels[@]} == 1 && -d ${kernels[0]} ]]
+version=${kernels[0]##*/}
+depmod -a "$version"
+mode=-c
+if [[ -f /boot/initrd.img-$version ]]; then mode=-u; fi
+update-initramfs "$mode" -k "$version"
+for dir in /etc/kernel/postinst.d /etc/initramfs/post-update.d; do
+    mkdir -p "$dir"
+    ln -s /usr/local/sbin/green-boot "$dir/zz-green"
+done

@@ -1,0 +1,71 @@
+#!/bin/bash
+set -euo pipefail
+if [[ ${1:-} == --pack ]]; then
+    root=$PWD/tree
+    fat=$PWD/boot
+else
+    root=
+    fat=/boot/firmware
+    exec 9>/run/green-boot.lock
+    flock 9
+    mountpoint -q "$fat" || mount "$fat"
+    findmnt -M "$fat" -t vfat -S LABEL=CIDATA >/dev/null
+fi
+uuid=$(awk '$2 == "/" && $1 ~ /^PARTUUID=/ {print substr($1,10)}' "$root/etc/fstab")
+[[ $uuid =~ ^[a-fA-F0-9-]{36}$ ]]
+cd "$fat"
+conf=extlinux/extlinux.conf
+mkdir -p extlinux
+current= previous=
+if [[ -f $conf ]]; then
+    mapfile -t slots < <(awk '$1=="linux" {split($2,a,"/"); print a[2]}' "$conf")
+    current=${slots[0]}
+    previous=${slots[1]}
+    [[ $current =~ ^green-[123]$ && $previous =~ ^green-[123]$ ]]
+fi
+for slot in green-1 green-2 green-3; do
+    if [[ $slot != "$current" && $slot != "$previous" ]]; then break; fi
+done
+mkdir -p "$slot"
+rm -f "$slot/Image" "$slot/initrd"
+kernel=$(printf '%s\n' "$root"/boot/vmlinuz-*-arm64 | sort -V | tail -1)
+version=${kernel##*/vmlinuz-}
+initrd=$root/boot/initrd.img-$version
+[[ -s $kernel && -s $initrd ]]
+if [[ $(od -An -tx1 -N2 "$kernel" | tr -d ' ') == 1f8b ]]; then
+    gzip -dc "$kernel" > "$slot/Image.tmp"
+else
+    cp "$kernel" "$slot/Image.tmp"
+fi
+[[ $(od -An -tx1 -j56 -N4 "$slot/Image.tmp" | tr -d ' ') == 41524d64 ]]
+cp "$initrd" "$slot/initrd.tmp"
+sync -f "$slot"
+mv -fT "$slot/Image.tmp" "$slot/Image"
+mv -fT "$slot/initrd.tmp" "$slot/initrd"
+sync -f "$slot"
+if [[ -n $current ]]; then
+    if cmp -s "$current/Image" "$slot/Image" && cmp -s "$current/initrd" "$slot/initrd"; then
+        exit 0
+    fi
+    previous=$current
+else
+    previous=$slot
+fi
+entry() {
+    cat <<EOF
+label $1
+    linux /$2/Image
+    initrd /$2/initrd
+    fdt /green.dtb
+    append gpt console=ttyS2,1500000n8 root=PARTUUID=$uuid rootwait rw
+EOF
+}
+{
+    echo 'default debian'
+    echo 'timeout 30'
+    entry debian "$slot"
+    entry previous "$previous"
+} > "$conf.tmp"
+sync -f "$conf.tmp"
+mv -fT "$conf.tmp" "$conf"
+sync -f "$conf"
