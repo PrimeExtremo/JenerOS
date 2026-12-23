@@ -24,6 +24,10 @@ func (s *Server) appStop(w http.ResponseWriter, r *http.Request)  { s.appAction(
 func (s *Server) appAction(w http.ResponseWriter, r *http.Request, action string) {
 	s.actionMu.Lock()
 	defer s.actionMu.Unlock()
+	if s.leaving() {
+		writeError(w, http.StatusConflict, errRestarting)
+		return
+	}
 	id := r.PathValue("id")
 	m, ok := s.cat.Get(id)
 	if !ok {

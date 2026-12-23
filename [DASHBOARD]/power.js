@@ -65,14 +65,16 @@ window.JenerPower = {
       pending = true; refresh();
       notify(kind === 'shutdown' ? 'Shutting down…' : 'Restarting…');
       message.focus(); // the button that had the focus is now off
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), 20000);
       try {
-        const res = await JenerSession.fetch('/api/power/' + kind, { method: 'POST', headers: { 'X-JenerOS': '1' } });
+        const res = await JenerSession.fetch('/api/power/' + kind, { method: 'POST', signal: stop.signal, headers: { 'X-JenerOS': '1' } });
         if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || 'Please try again.'); }
       } catch (err) {
         pending = false; refresh();
-        notify(err.message || "Couldn't reach your box. Please try again.");
+        notify(stop.signal.aborted ? "Your box didn't answer. Check whether it is still on, then try again." : err.message || "Couldn't reach your box. Please try again.");
         return;
-      }
+      } finally { clearTimeout(timer); }
       follow(kind);
     });
     return {

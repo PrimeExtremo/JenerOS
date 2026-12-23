@@ -33,20 +33,20 @@ async function page(answers, reply = { ok: true }) {
   const parts = {}, sent = [], notes = [];
   const dialog = Object.assign(element(), { open: false, returnValue: '', setAttribute() {}, querySelector: id => parts[id] ||= element(), showModal() { this.open = true; } });
   let reloads = 0;
-  let now = 0;
+  let now = 0, stalled = false;
   const message = { focused: 0, focus() { this.focused++; }, set textContent(text) { notes.push(text); } };
   const context = vm.createContext({ window: {}, AbortController, Date: { now: () => now }, Promise, Error, Object, clearTimeout,
-    setTimeout: (f, ms) => ms === 2000 ? (now += 2000, setImmediate(f)) : setTimeout(f, 1e6).unref(),
+    setTimeout: (f, ms) => ms === 20000 && stalled ? setImmediate(f) : ms === 2000 ? (now += 2000, setImmediate(f)) : setTimeout(f, 1e6).unref(),
     document: { createElement: () => dialog, body: { append() {} } }, location: { reload() { reloads++; } },
     fetch: async () => { if (!(answers.length ? answers.shift() : true)) throw Error('down'); return { ok: true }; },
-    JenerSession: { fetch: async (url, options) => { sent.push([url, options.method, options.headers['X-JenerOS']]); return reply; } },
+    JenerSession: { fetch: async (url, options) => { sent.push([url, options.method, options.headers['X-JenerOS']]); return stalled ? new Promise((_, no) => options.signal.addEventListener('abort', () => no(Error('aborted')))) : reply; } },
     JenerUI: { open: d => d.showModal() } });
   vm.runInContext(read('[DASHBOARD]/power.js'), context);
   const buttons = { restart: element(), shutdown: element() }, recovery = element();
   const power = context.window.JenerPower.bind(buttons, recovery, message);
   const choose = async (kind, value) => { buttons[kind].on.click(); assert.equal(dialog.open, true); dialog.open = false; dialog.returnValue = value; await dialog.on.close(); };
   const settle = async () => { for (let i = 0; i < 400; i++) await new Promise(setImmediate); };
-  return { parts, sent, notes, buttons, recovery, power, dialog, choose, settle, message, reloads: () => reloads };
+  return { parts, sent, notes, buttons, recovery, power, dialog, choose, settle, message, reloads: () => reloads, stall() { stalled = true; } };
 }
 (async () => {
   let p = await page([true, false, false, true]);
@@ -70,5 +70,7 @@ async function page(answers, reply = { ok: true }) {
 
   p = await page([], { ok: false, json: async () => ({ error: 'Busy' }) }); p.power.render({ board: 'pc' });
   await p.choose('restart', 'yes'); assert.equal(p.notes.at(-1), 'Busy'); assert.equal(p.power.pending, false);
+  p = await page([], new Promise(() => {})); p.power.render({ board: 'pc' }); p.stall();
+  await p.choose('restart', 'yes'); assert.match(p.notes.at(-1), /didn't answer/); assert.equal(p.buttons.restart.disabled, false, 'a stalled request must not lock the buttons');
   console.log('Power checks passed: helper, one-time request, confirm, cancel, return after restart, shutdown, busy and failure.');
 })().catch(err => { console.error(err); process.exitCode = 1; });

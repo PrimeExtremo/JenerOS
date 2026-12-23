@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/PrimeExtremo/JenerOS/core/internal/catalog"
 	"github.com/PrimeExtremo/JenerOS/core/internal/runtime"
@@ -25,6 +26,7 @@ type Server struct {
 	rt          runtime.Runtime
 	updates     update.Paths
 	actionMu    sync.Mutex
+	powerAt     time.Time // guarded by actionMu
 }
 
 func New(cat *catalog.Catalog, rt runtime.Runtime, updates update.Paths) *Server {
