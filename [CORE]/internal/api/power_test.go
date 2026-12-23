@@ -74,7 +74,13 @@ func TestPower(t *testing.T) {
 		if got := post("/api/update/rollback", "1"); got != 409 {
 			t.Fatalf("rollback during %s: %d", action, got)
 		}
+		// The helper removes the request first. Nothing new may start in that moment.
 		os.Remove(p.Power)
+		want("second tab", post("/api/power/shutdown", "1"), 409)
+		if got := post("/api/apps/notes/install", "1"); got != 409 {
+			t.Fatalf("app install during %s: %d", action, got)
+		}
+		s.powerAt = time.Now().Add(-3 * time.Minute)
 	}
 	rt.snap = runtime.Snapshot{Updated: time.Now().Add(-time.Hour), Progress: runtime.Progress{Stage: "downloading"}}
 	want("abandoned app job", post("/api/power/restart", "1"), 202)

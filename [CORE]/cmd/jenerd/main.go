@@ -104,7 +104,13 @@ func main() {
 	srv := api.New(cat, rt, update.DefaultPaths)
 	srv.StorageBusy = func() bool {
 		info, err := storage.Read(storage.DefaultPaths)
-		return err == nil && (info.Requested || info.Status.State == "working")
+		if err != nil || !info.Requested {
+			return false
+		}
+		// The worker keeps its request until it ends. One that never ends must not
+		// block the restart that would fix it.
+		st, err := os.Stat(storage.DefaultPaths.Request)
+		return err == nil && time.Since(st.ModTime()) < 45*time.Minute
 	}
 	var identity *transport.Identity
 	if *tlsAddr != "" {
