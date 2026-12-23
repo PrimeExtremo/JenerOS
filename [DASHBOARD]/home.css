@@ -136,6 +136,10 @@
 .desktop .desktop-tile .icon .doodle { width: 44px; height: 44px; stroke-width: 1.7; }
 .desktop .desktop-tile .tile-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
 .desktop .tile-status { margin-top: -6px; font-size: 11px; opacity: .65; }
+.box-warning { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 14px 18px; border-left: 4px solid #f36b21; border-radius: 14px; font-size: 14px; line-height: 1.45; }
+.box-warning[hidden] { display: none; }
+.box-warning p { flex: 1 1 260px; margin: 0; }
+.box-warning .w-link { min-height: 44px; opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 .search-empty, .preview-note { margin: 0; font-size: 13px; opacity: .75; }
 
 /* ---------- status pill and mark ---------- */

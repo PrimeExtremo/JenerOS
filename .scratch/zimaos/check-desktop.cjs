@@ -120,6 +120,11 @@ run('openApp("files")'); assert.equal(filesOpened, 1, 'the Files tile opens File
 run('renderSystem({ hostname: "<script>bad</script>", cpus: 4, arch: "amd64", uptimeSec: 100, memTotalMB: 8192, memFreeMB: 4096, diskTotalB: 100e9, diskFreeB: 4e9, addresses: ["fd12::20"], network: [], sshStatus: "off" })');
 assert.equal(element('statMem').textContent, '50%'); assert.equal(element('diskHealth').textContent, 'Almost full');
 assert.ok(!element('facts').innerHTML.includes('<script>')); assert.match(element('deviceIP').textContent, /fd12/);
+assert.equal(element('firewallWarning').hidden, false, 'a missing answer is not shown as fine');
+for (const [state, hidden, words] of [['on', true, /^$/], ['off', false, /firewall is off.*Restart the box/], ['unknown', false, /can't tell if the firewall is on/]]) {
+  run(`renderFirewall('${state}')`);
+  assert.equal(element('firewallWarning').hidden, hidden, state); assert.match(element('firewallText').textContent, words);
+}
 run('sshInfo = {available: true, sshStatus: "off", status: {}}; renderSSH()'); assert.equal(element('sshToggle').disabled, false);
 (async () => {
   run('renderPendingSystem(); setUpdate("Checking…")');

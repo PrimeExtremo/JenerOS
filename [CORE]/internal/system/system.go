@@ -20,6 +20,7 @@ type Info struct {
 	OSVersion              string        `json:"osVersion"`
 	BuildDate              string        `json:"buildDate"`
 	SSHStatus              string        `json:"sshStatus"`
+	Firewall               string        `json:"firewall,omitempty"`
 	Hostname               string        `json:"hostname"`
 	OS                     string        `json:"os"`
 	Arch                   string        `json:"arch"`

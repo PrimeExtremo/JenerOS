@@ -177,7 +177,7 @@ function sampleSystem() {
   const tick = Math.floor(performance.now() / 5000);
   return { hostname: 'jeneros', manufacturer: 'JenerDev', model: 'Sample box', arch: 'amd64', cpus: 4,
     memTotalMB: 8192, memFreeMB: 6500, uptimeSec: 273600 + tick * 5,
-    diskTotalB: 128e9, diskFreeB: 94e9, addresses: ['192.168.1.20'], sshStatus: 'off',
+    diskTotalB: 128e9, diskFreeB: 94e9, addresses: ['192.168.1.20'], sshStatus: 'off', firewall: 'on',
     cpuCounters: { total: 100000 + tick * 2000, idle: 85000 + tick * 1840 },
     network: [{ name: 'eth0', addresses: ['192.168.1.20'], rxBytes: 1000000 + tick * 52000, txBytes: 500000 + tick * 8000 }] };
 }
@@ -215,8 +215,19 @@ function renderNetwork(s) {
     ? networks.map(n => `<div class="connection-row"><strong>${esc(label(n.name))}</strong><p>Connected · ${esc((n.addresses || []).join(' · '))}</p></div>`).join('')
     : `<div class="connection-row"><strong>Home network</strong><p>${esc((s.addresses || []).join(' · ') || 'No home address yet')}${s.addresses?.length ? ' · Connection details unavailable' : ''}</p></div>`;
 }
+// Only a clear "on" hides the warning; no answer must not look like all is well.
+function renderFirewall(state) {
+  const box = $('firewallWarning');
+  const text = state === 'on' ? '' : state === 'off'
+    ? 'The firewall is off. Other devices on your network may reach parts of this box that should be closed. Restart the box in Power settings. If this message comes back, go back to the other version there.'
+    : "JenerOS can't tell if the firewall is on. If this message stays for a few minutes, restart the box in Power settings.";
+  // Polls every few seconds: change the text only when it differs, so it is read aloud once.
+  if ($('firewallText').textContent !== text) $('firewallText').textContent = text;
+  box.hidden = !text;
+}
 function renderSystem(s) {
   lastSystem = s;
+  renderFirewall(s.firewall);
   $('previewNote').hidden = !demo;
   $('hostPill').textContent = demo ? 'Sample data' : s.hostname;
   $('hostPill').classList.toggle('demo', demo);

@@ -23,6 +23,7 @@ type Server struct {
 	cat         *catalog.Catalog
 	rt          runtime.Runtime
 	updates     update.Paths
+	firewall    system.FirewallCheck
 	actionMu    sync.Mutex
 	powerAt     time.Time // guarded by actionMu
 }
@@ -70,6 +71,7 @@ type storeApp struct {
 
 func (s *Server) system(w http.ResponseWriter, r *http.Request) {
 	info := system.Read()
+	info.Firewall = s.firewall.Status()
 	if s.Fingerprint != nil {
 		info.CertificateFingerprint = s.Fingerprint()
 	}

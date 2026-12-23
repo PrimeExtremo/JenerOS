@@ -25,7 +25,7 @@ const system = () => {
   rx += 18000 + wave * 22000 + ripple * 2500; tx += 3000 + ripple * 2500;
   return { hostname: 'jeneros', manufacturer: 'Dell Inc.', model: 'OptiPlex 7050', kernel: '6.12.9', osVersion: '0.1.0', arch: 'amd64', os: 'linux', cpus: 4,
     memTotalMB: 8192, memFreeMB: 5900, uptimeSec: 273600 + tick * 5, load1: .4, diskTotalB: 250 * GB, diskFreeB: 196 * GB,
-    addresses: ['192.168.1.42'], sshStatus: 'off',
+    addresses: ['192.168.1.42'], sshStatus: 'off', firewall: 'on',
     cpuCounters: { total: 100000 + tick * 2000, idle: 85000 + tick * 1820 - Math.round(wave * 160) },
     network: [{ name: 'eth0', addresses: ['192.168.1.42'], rxBytes: Math.round(rx), txBytes: Math.round(tx) }] };
 };

@@ -72,7 +72,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(dashboard ? 200 : 401); res.end('{"username":"Owner"}'); return;
     }
     if (['phone-polish', 'storage', 'apps', 'files'].includes(suite) && !['/api/system', '/api/setup', '/api/setup/status', '/api/setup/options'].includes(url.pathname)) { res.writeHead(503); res.end('{}'); return; }
-    res.end(JSON.stringify(url.pathname === '/api/system' ? { hostname: 'jeneros', addresses: ['192.168.1.20'] }
+    res.end(JSON.stringify(url.pathname === '/api/system' ? { hostname: 'jeneros', addresses: ['192.168.1.20'], firewall: process.env.JENER_FIREWALL || 'on' }
       : url.pathname === '/api/setup/status' ? { state: 'waiting' }
       : { keymaps: [{ id: 'us', name: 'English (US)' }], timezones: ['UTC'], interfaces: ['eth0'], hostname: 'jeneros', reservedUsernames: [] })); return;
   }
