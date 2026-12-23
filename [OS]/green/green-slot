@@ -1,0 +1,106 @@
+#!/bin/bash
+# Two system copies on one card (test layout only).
+#   green-slot install <folder>  write Image, initrd, green.dtb, usr.fs, hash.fs, usrhash to the unused copy
+#   green-slot health            keep this copy once JenerOS answers, or restart so U-Boot counts it as failed
+set -euo pipefail
+shopt -s inherit_errexit
+trap 'echo "green-slot stopped at line $LINENO." >&2' ERR
+state_sector=9207808 # 0x8c8000, also in boot.cmd
+exec 9>/run/green-slot.lock
+flock -n 9 || { echo 'Another copy change is running.' >&2; exit 1; }
+arg() { tr ' ' '\n' < /proc/cmdline | sed -n "s/^$1=//p" | tail -1; }
+running=$(arg green.slot)
+case "$running" in a) other=b ;; b) other=a ;; *) echo 'This card has one system copy.' >&2; exit 1 ;; esac
+root=$(findmnt -no SOURCE /)
+[[ $root =~ ^/dev/mmcblk[0-9]+p4$ ]]
+disk=${root%p4}
+part() { # GPT name on this card only; the internal storage can hold the same names
+    local sys found=
+    for sys in /sys/class/block/"${disk##*/}"p*; do
+        # Ask the card: right after the first start the kernel does not know new names yet.
+        if [[ $(blkid -p -o value -s PART_ENTRY_NAME "/dev/${sys##*/}") == "$1" ]]; then
+            [[ -z $found ]] || return 1
+            found=/dev/${sys##*/}
+        fi
+    done
+    [[ -b $found ]] || { echo "Cannot find $1 on the card." >&2; return 1; }
+    echo "$found"
+}
+fat=/run/green-slot
+mkdir -p "$fat"
+card() { # The setup-code service mounts the same partition with other options, so take turns.
+    for ((n = 0; n < 60; n++)); do
+        if [[ -z $(systemctl list-units --plain --no-legend --state=activating 'green-card@*') ]] &&
+            mount -t vfat -o umask=077 "${disk}p1" "$fat"; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+trap '! mountpoint -q "$fat" || umount "$fat"' EXIT
+now=/run/green-state.now
+dd if="$disk" of="$now" bs=512 skip="$state_sector" count=1 iflag=direct status=none
+make_state() { # good try left file, in U-Boot's own format with a checksum
+    printf 'good=%s\nleft=%s\ntry=%s\n' "$1" "$3" "$2" | mkenvimage -s 512 -o "$4" -
+}
+from_sector() { # the good copy, only if the checksum fits, as in U-Boot
+    local v crc
+    v=$(tail -c +5 "$now" | tr '\0' '\n' | sed -n 's/^good=\([ab]\)$/\1/p')
+    crc=$(tail -c +5 "$now" | gzip -c | tail -c 8 | head -c 4 | od -An -tx1)
+    [[ -n $v && $crc == "$(head -c 4 "$now" | od -An -tx1)" ]] && echo "$v"
+}
+if ! good=$(from_sector); then
+    card
+    good=$(sed -n 's/^good=\([ab]\)$/\1/p' "$fat/good.env" 2>/dev/null) || true
+    umount "$fat"
+fi
+good=${good:-a}
+state() { # good try left
+    make_state "$1" "$2" "$3" /run/green-state
+    dd if=/run/green-state of="$disk" bs=512 seek="$state_sector" conv=notrunc,fsync oflag=direct status=none
+    dd if="$disk" bs=512 skip="$state_sector" count=1 iflag=direct status=none | cmp - /run/green-state
+}
+case "${1:-}" in
+install)
+    src=${2:?folder}
+    [[ $running == "$good" ]] || { echo 'This copy is still being tried. Nothing was written.' >&2; exit 1; }
+    for f in Image initrd green.dtb usr.fs hash.fs usrhash; do [[ -s $src/$f ]]; done
+    hash=$(cat "$src/usrhash"); [[ $hash =~ ^[0-9a-f]{64}$ ]]
+    usr=$(part "green-usr-$other"); tree=$(part "green-hash-$other")
+    (( $(stat -c %s "$src/usr.fs") <= $(blockdev --getsize64 "$usr") ))
+    (( $(stat -c %s "$src/hash.fs") <= $(blockdev --getsize64 "$tree") ))
+    state "$good" none 0 # an interrupted write must never be started
+    card
+    rm -rf "${fat:?}/$other"
+    dd if="$src/usr.fs" of="$usr" bs=4M conv=fsync oflag=direct status=none
+    dd if="$src/hash.fs" of="$tree" bs=4M conv=fsync oflag=direct status=none
+    veritysetup verify "$usr" "$tree" "$hash"
+    mkdir "$fat/$other"
+    cp "$src/Image" "$src/initrd" "$src/green.dtb" "$fat/$other/"
+    sed "s/green\.usrhash=[0-9a-f]*/green.usrhash=$hash/" "$fat/$running/args.env" > "$fat/$other/args.env"
+    grep -q "green.usrhash=$hash" "$fat/$other/args.env"
+    cp "$fat/$other/args.env" /run/green-args
+    # Mount again so the comparison reads the card, not memory.
+    umount "$fat"
+    card
+    for f in Image initrd green.dtb; do cmp "$src/$f" "$fat/$other/$f"; done
+    cmp /run/green-args "$fat/$other/args.env"
+    state "$good" "$other" 2
+    echo "Copy $other is ready. It gets two starts."
+    ;;
+health)
+    [[ $running != "$good" ]] || exit 0
+    for ((i = 0; i < 90; i++)); do
+        if curl -sf --max-time 4 -o /dev/null http://127.0.0.1/api/system; then
+            state "$running" none 0 # one sector, so a power cut leaves the old or the new choice
+            # Only a spare, so a problem here must not undo the choice.
+            if card; then echo "good=$running" > "$fat/good.env"; sync -f "$fat"; fi || true
+            echo "Copy $running works and is now the good one."
+            exit 0
+        fi
+        sleep 2
+    done
+    echo "Copy $running did not answer. Restarting." >&2
+    exit 1 # the service restarts the box
+    ;;
+*) echo 'usage: green-slot install <folder> | health' >&2; exit 1 ;;
+esac

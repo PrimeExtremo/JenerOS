@@ -1,0 +1,14 @@
+[Unit]
+Description=Keep a new JenerOS copy or go back
+ConditionKernelCommandLine=green.trial=1
+# Starts early and on its own, so a boot that gets stuck still ends in a restart.
+DefaultDependencies=no
+IgnoreOnIsolate=yes
+Wants=jenerd.service
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=300
+ExecStart=/usr/lib/jeneros/green-slot health

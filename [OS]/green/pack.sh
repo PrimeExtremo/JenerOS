@@ -9,6 +9,8 @@ cd pack
 ln -s ../green.tar green.tar
 ln -s ../loader loader
 ln -s ../green.dtb green.dtb
+ab= usr_size=4096M
+if [[ -f ../boot.cmd ]]; then ab=1 usr_size=2048M; fi
 mkdir tree boot boot/extlinux
 tar --xattrs --xattrs-include='*' --numeric-owner --same-owner -xpf green.tar -C tree
 test -f tree/usr/bin/jenerd
@@ -33,7 +35,8 @@ mv tree/usr usr
 mkdir tree/boot tree/usr
 touch usr/lib/clock-epoch
 getcap -r usr > capabilities
-mkfs.ext4 -q -F -d usr usr.fs 4096M
+# An update writes the whole file system, so the two-copy one is smaller than its partition.
+mkfs.ext4 -q -F -d usr usr.fs "$usr_size"
 if [[ -s capabilities ]]; then
     IFS= read -r entry < capabilities
     # getcap can print several space-separated capability sets.
@@ -61,25 +64,54 @@ label jeneros
     fdt /green.dtb
     append gpt console=ttyS2,1500000n8 root=PARTUUID=$uuid rootwait rw green.usrhash=$hash systemd.firstboot=off
 EOF
+if [[ $ab ]]; then
+    mkdir boot/a
+    mv boot/Image boot/initrd boot/green.dtb boot/a/
+    # A copy that cannot reach its root must fail and restart, not wait forever.
+    sed -n 's/ rootwait / rootwait=60 /; s/^ *append \(.*\)/args=\1 panic=10/p' boot/extlinux/extlinux.conf > boot/a/args.env
+    grep -q " rootwait=60 .* panic=10$" boot/a/args.env
+    rm -r boot/extlinux
+    echo good=a > boot/good.env
+    mkimage -A arm64 -T script -C none -d ../boot.cmd boot/boot.scr
+    # What an update would carry, for the test.
+    mkdir ../update
+    cp boot/a/{Image,initrd,green.dtb} ../update/
+    cp --sparse=always usr.fs hash.fs ../update/
+    echo "$hash" > ../update/usrhash
+fi
 bash usr/lib/jeneros/card-setup template > boot/JENEROS-SETUP.txt
 mkfs.vfat -F 32 -n JENEROS -C boot.fs 262144
 mcopy -i boot.fs -s boot/* ::/
-for name in Image initrd green.dtb extlinux/extlinux.conf JENEROS-SETUP.txt; do
+(cd boot && find . -type f -printf '%P\n') | while IFS= read -r name; do
     mtype -i boot.fs "::/$name" | cmp - "boot/$name"
 done
 # MiB offsets: 16 boot, 272 usr, 4368 hash, 4496 root. Reserve tail for GPT.
 truncate -s 6033M image.raw
 [[ -f image.raw && ! -L image.raw ]]
+root_mib=4496
+usr_type='type=linux' hash_type='type=linux'
+if [[ $ab ]]; then
+    # Sector 9207808 holds the start counter, so root begins 1 MiB later.
+    usr_type='type=B0E01050-EE5F-4390-949A-9101B17104E9, name="green-usr-a"'
+    hash_type='type=6E11A4E7-FBCA-4DED-B9E9-E1A512BB664E, name="green-hash-a"'
+    root_mib=4497
+    truncate -s 6034M image.raw
+fi
 sfdisk image.raw <<EOF
 label: gpt
 start=32768, size=256MiB, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, attrs="LegacyBIOSBootable"
-start=557056, size=4096MiB, type=linux
-start=8945664, size=128MiB, type=linux
-start=9207808, size=1536MiB, type=b921b045-1df0-41c3-af44-4c6f280d3fae, uuid=$uuid
+start=557056, size=4096MiB, $usr_type
+start=8945664, size=128MiB, $hash_type
+start=$((root_mib * 2048)), size=1536MiB, type=b921b045-1df0-41c3-af44-4c6f280d3fae, uuid=$uuid
 EOF
 dd if=loader of=image.raw bs=512 seek=64 conv=notrunc status=none
-for part in boot:16 usr:272 hash:4368 root:4496; do
+for part in boot:16 usr:272 hash:4368 "root:$root_mib"; do
     dd if="${part%:*}.fs" of=image.raw bs=1M seek="${part#*:}" conv=sparse,notrunc status=none
 done
 sfdisk --verify image.raw
+if [[ $ab ]]; then
+    printf 'good=a\nleft=0\ntry=none\n' | mkenvimage -s 512 -o state -
+    dd if=state of=image.raw bs=512 seek=9207808 conv=notrunc status=none
+    echo 'start=9207808, size=1MiB, type=linux, name="green-state"' | sfdisk --append image.raw
+fi
 mv -T image.raw ../image.raw

@@ -18,6 +18,23 @@ sed -i '/jeneros-kiosk/d' /usr/lib/tmpfiles.d/jeneros-setup.conf
 # No screen and no second version on Green. The dashboard uses HTTPS.
 sed -i '/On the main screen/,$d; s|http://|https://|' /usr/lib/issue
 sed -i '/jeneros-health/d; /jeneros-update/d' /usr/lib/systemd/system-preset/10-jeneros.preset
+if [ -f /usr/lib/jeneros/green-slot ]; then
+    chmod 0755 /usr/lib/jeneros/green-slot
+    install -m644 /usr/lib/jeneros/green-slot.service "$U/"
+    mkdir -p "$U/sysinit.target.wants"
+    ln -sf ../green-slot.service "$U/sysinit.target.wants/green-slot.service"
+    # Room for the second copy is made on first boot, after the growing root.
+    # Do not erase it first: that held up the whole start for minutes.
+    mkdir -p "$U/systemd-repart.service.d"
+    printf '[Service]\nExecStart=\nExecStart=/usr/bin/systemd-repart --dry-run=no --discard=no\n' > "$U/systemd-repart.service.d/discard.conf"
+    n=10
+    for part in 'usr-arm64 a 4096' 'usr-arm64 b 4096' 'usr-arm64-verity a 128' 'usr-arm64-verity b 128'; do
+        set -- $part
+        case "$1" in *verity) name=green-hash-$2 ;; *) name=green-usr-$2 ;; esac
+        printf '[Partition]\nType=%s\nLabel=%s\nSizeMinBytes=%sM\nSizeMaxBytes=%sM\nNoAuto=yes\n' "$1" "$name" "$3" "$3" > "/usr/lib/repart.d/$n-$name.conf"
+        n=$((n + 1))
+    done
+fi
 rm -f /etc/ssh/ssh_host_*
 mkdir -p "$U/ssh.service.d"
 printf '[Service]\nExecStartPre=\nExecStartPre=/usr/bin/ssh-keygen -A\nExecStartPre=/usr/sbin/sshd -t -f /usr/lib/jeneros/sshd_config\n' > "$U/ssh.service.d/keys.conf"

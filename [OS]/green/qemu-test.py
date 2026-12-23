@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Acceptance test for a Green image running in QEMU. Creates a throwaway owner.
 
-Usage: qemu-test.py <folder> [setup|check|reboot|firewall|app|blank]...   (default: setup check firewall app reboot check)
-"blank" replaces "setup" as a look at a fresh card without a chosen code.
+Usage: qemu-test.py <folder> [setup|check|reboot|power|powercut|shutdown|firewall|app|blank]...   (default: setup check firewall app reboot check)
+"blank" replaces "setup" as a look at a fresh card without a chosen code. "shutdown" ends the run.
 The folder holds code.txt (the card code) and mon (the QEMU monitor), and gets owner.json with the test password.
 Ports on localhost: 9443 dashboard, 9022 SSH. This proves the software only, not the real
 board: QEMU has its own SD controller, network card and boot loader.
@@ -130,7 +130,8 @@ echo "state=$(systemctl is-system-running)"
 echo "jobs=$(systemctl list-jobs --no-legend | tr '\n' ';')"
 echo "usr=$(findmnt -nro SOURCE,FSTYPE,OPTIONS /usr)"
 echo "verity=$(veritysetup status green-usr | tr -s ' \n' ' ')"
-echo "tail=$(( ($(cat /sys/block/mmcblk0/size) - $(cat /sys/block/mmcblk0/mmcblk0p4/start) - $(cat /sys/block/mmcblk0/mmcblk0p4/size)) / 2048 ))"
+end=0; for p in /sys/block/mmcblk0/mmcblk0p*; do e=$(( $(cat $p/start) + $(cat $p/size) )); [ $e -le $end ] || end=$e; done
+echo "tail=$(( ($(cat /sys/block/mmcblk0/size) - end) / 2048 ))"
 echo "root=$(df -B1 --output=size / | tail -1 | tr -d ' ')"
 echo "nft=$(nft list table inet jeneros | grep -c 'policy drop')"
 echo "listen=$(ss -Hltn | awk '{print $4}' | sort -u | tr '\n' ' ')"
@@ -149,7 +150,8 @@ echo "errors:"; journalctl -b -p err --no-pager -o cat | sort | uniq -c | sort -
     ok("boot finished", facts.get("state") == "running", facts.get("state", ""))
     ok("no job is stuck", facts.get("jobs") == "", facts.get("jobs", ""))
     ok("/usr is verified and read-only", "/dev/mapper/green-usr" in facts.get("usr", "") and "ro" in facts["usr"].split()[-1].split(",") and "status: verified" in facts.get("verity", ""), facts.get("usr", ""))
-    ok("root filled the card", int(facts.get("root") or 0) > 9e9 and int(facts.get("tail") or 999) < 8, f"{facts.get('root')} bytes, {facts.get('tail')} MiB unused")
+    ok("root filled the card", int(facts.get("root") or 0) > 7e9  # less with room for a second copy
+        and int(facts.get("tail") or 999) < 8, f"{facts.get('root')} bytes, {facts.get('tail')} MiB unused")
     ok("nothing looks for system updates", "sysupdate" not in facts.get("timers", "sysupdate"))
     ok("firewall drops by default", facts.get("nft") == "1")
     ok("code is gone from the card", "code=" not in facts.get("card", "code=") and "setup is done" in facts.get("card", ""), facts.get("card", "")[:60])
@@ -169,6 +171,59 @@ def reboot():
         ok("restart works", True)
         jar.clear()
         ok("private API needs sign-in after restart", call("/api/system")[0] == 401)
+
+
+def power(action="restart"):
+    """The buttons in Settings > Power. SSH must already be on."""
+    saved = list(jar)
+    jar.clear()
+    ok(f"{action} needs the owner", call(f"/api/power/{action}", {})[0] == 401)
+    for c in saved:
+        jar.set_cookie(c)
+    ok("signed in", login())
+    boot = ssh("cat /proc/sys/kernel/random/boot_id")[1]
+    page = web.open(base + "/", timeout=30).read().decode()
+    ok("dashboard has the buttons", 'id="powerRestart"' in page and 'id="powerShutdown"' in page)
+    status, reply = call(f"/api/power/{action}", {})
+    ok(f"{action} is accepted", status == 202, f"{status} {reply}")
+    if action == "shutdown":
+        end = time.time() + 120
+        while subprocess.run(["systemctl", "--user", "-q", "is-active", "greenvm"]).returncode == 0 and time.time() < end:
+            time.sleep(2)
+        ok("the box turned itself off", time.time() < end)
+        return
+
+    def back():
+        rc, out, _ = ssh("cat /proc/sys/kernel/random/boot_id")
+        return rc == 0 and out and out != boot
+    if wait("the restart button", back, 420):
+        ok("the restart button works", True)
+        now = ssh("cat /proc/sys/kernel/random/boot_id")[1]
+        time.sleep(45)
+        ok("it restarts only once", ssh("cat /proc/sys/kernel/random/boot_id")[1] == now)
+        rc, out, _ = ssh("systemctl is-failed jeneros-power.service; ls /run/jeneros/power.request 2>&1", root=True)
+        ok("no request is left behind", "No such file" in out, out)
+
+
+def powercut():
+    """Pull the plug, with the empty file such a cut can leave behind. An app must run again."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    ssh("for f in /var/lib/incus/networks/*/dnsmasq.pid; do : > $f; done; sync", root=True)
+    subprocess.run(["systemctl", "--user", "kill", "-s", "KILL", "greenvm"], check=True)
+    time.sleep(2)
+    subprocess.run(["systemctl", "--user", "reset-failed", "greenvm"], capture_output=True)
+    subprocess.run(["bash", f"{here}/qemu-boot.sh", "-"], env=dict(os.environ, KEEP="1", CODE=""), check=True, stdout=subprocess.DEVNULL)
+    jar.clear()
+    if not wait("the dashboard after a power cut", lambda: call("/api/auth/session")[0] > 0, 420):
+        return
+    ok("signed in", login())
+    rc, out, _ = ssh("timeout 200 systemctl is-system-running --wait")
+    ok("the start finishes after a power cut", out.strip() == "running", out)
+
+    def runs():
+        return any(a.get("state") == "running" for a in call("/api/apps")[1].get("apps", []))
+    if wait("the app after a power cut", runs, 180):
+        ok("the app runs again after a power cut", True)
 
 
 def forward(host, guest):
@@ -277,6 +332,6 @@ def blank():
 wait("the dashboard", lambda: call("/api/auth/session")[0] > 0)
 for step in steps:
     print(f"== {step}", flush=True)
-    {"setup": setup, "check": check, "reboot": reboot, "firewall": firewall, "app": app, "blank": blank}[step]()
+    {"setup": setup, "check": check, "reboot": reboot, "power": power, "powercut": powercut, "shutdown": lambda: power("shutdown"), "firewall": firewall, "app": app, "blank": blank}[step]()
 print(f"\n{len(bad)} failed" + "".join("\n  - " + b for b in bad))
 sys.exit(bool(bad))

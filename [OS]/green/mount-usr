@@ -11,6 +11,19 @@ done
 disk=$(readlink -f "$ROOT") || fail "Cannot resolve root device"
 case "$disk" in /dev/mmcblk*p4) base=${disk%4} ;; *) fail "Cannot derive /usr partitions from Green root" ;; esac
 modprobe dm_verity || fail "Cannot load dm_verity"
-/sbin/veritysetup open "${base}2" green-usr "${base}3" "$hash" || { panic "Cannot open /usr with veritysetup"; exit 1; }
+data=${base}2 tree=${base}3
+slot=
+for arg in $cmdline; do
+    case "$arg" in green.slot=a) slot=a ;; green.slot=b) slot=b ;; esac
+done
+if [ -n "$slot" ]; then
+    data= tree=
+    for sys in /sys/class/block/"${base##*/}"*; do
+        if grep -qx "PARTNAME=green-usr-$slot" "$sys/uevent"; then data=${data:+two}/dev/${sys##*/}; fi
+        if grep -qx "PARTNAME=green-hash-$slot" "$sys/uevent"; then tree=${tree:+two}/dev/${sys##*/}; fi
+    done
+    [ -b "$data" ] && [ -b "$tree" ] || fail "Cannot find system copy $slot"
+fi
+/sbin/veritysetup open "$data" green-usr "$tree" "$hash" || { panic "Cannot open /usr with veritysetup"; exit 1; }
 mount -t ext4 -o ro,noload /dev/mapper/green-usr "${rootmnt}/usr" || { panic "Cannot mount /usr"; exit 1; }
 exit 0

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {spawnSync} = require('node:child_process');
 const read = file => fs.readFileSync('[OS]/' + file, 'utf8');
-for (const file of ['build.sh', 'mkosi.postinst.chroot', 'green/build.sh', 'green/pack.sh', 'green/finish', 'green/green-card', 'green/verity-hook', 'green/mount-usr']) {
+for (const file of ['build.sh', 'mkosi.postinst.chroot', 'green/build.sh', 'green/pack.sh', 'green/finish', 'green/green-card', 'green/verity-hook', 'green/mount-usr', 'green/green-slot']) {
   assert.ok(!read(file).includes('\r'), file);
   const check = spawnSync('bash', ['-n', '[OS]/' + file], {encoding:'utf8'});
   assert.equal(check.status, 0, check.stderr);
@@ -16,7 +16,8 @@ assert.match(build, /BOARD:-pc/);
 assert.match(build, /update.board=green/);
 assert.match(build, /green\/build.sh"[^\n]+\n    exit 0\nfi\nfor f in .*sysupdate/);
 const pack = read('green/pack.sh');
-const partitions = [...pack.matchAll(/^start=(\d+), size=(\d+)MiB/gm)];
+assert.match(pack, /^root_mib=4496$/m);
+const partitions = [...pack.replace('$((root_mib * 2048))', String(4496 * 2048)).matchAll(/^start=(\d+), size=(\d+)MiB/gm)];
 let offset = 16;
 assert.equal(partitions.length, 4);
 for (const [,start,size] of partitions) {
@@ -25,6 +26,15 @@ for (const [,start,size] of partitions) {
 }
 assert.equal(offset + 1, 6033);
 assert.match(pack, /bs=512 seek=64/);
+// The two-copy test layout is opt-in, and its start counter has one fixed place.
+const bootScript = read('green/boot.cmd'), slot = read('green/green-slot');
+assert.match(read('green/build.sh'), /if \[\[ \$\{GREEN_AB:-\} == 1 \]\]; then/);
+assert.equal(0x8c8000, 9207808);
+for (const text of [slot, pack]) assert.match(text, /9207808/);
+assert.equal([...bootScript.matchAll(/\b8c8000 1\b/g)].length, 3);
+assert.doesNotMatch(bootScript, /^[^#\n]*(setexpr|saveenv)/m, 'the U-Boot on the Green lacks these');
+assert.ok(slot.indexOf('state "$good" none 0 #') < slot.indexOf('of="$usr"'), 'cancel old starts before overwriting a copy');
+assert.ok(slot.indexOf('state "$good" "$other" 2') > slot.indexOf('cmp "$src/$f"'), 'offer a copy only after checking it');
 assert.match(pack, /append gpt console=ttyS2,1500000n8 .* green\.usrhash=/);
 assert.match(read('green/mount-usr'), /in green\.usrhash=\*\)/);
 assert.match(read('green/mount-usr'), /veritysetup open/);

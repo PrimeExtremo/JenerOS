@@ -20,7 +20,7 @@ Use a Linux filesystem with room for the build. The following commands are for t
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y mkosi golang-go qemu-utils rsync curl librsvg2-bin qemu-user qemu-user-binfmt systemd device-tree-compiler libcap2-bin fdisk util-linux e2fsprogs dosfstools mtools cryptsetup-bin gzip tar kmod
+sudo apt-get install -y mkosi golang-go qemu-utils rsync curl librsvg2-bin qemu-user qemu-user-binfmt systemd device-tree-compiler u-boot-tools libcap2-bin fdisk util-linux e2fsprogs dosfstools mtools cryptsetup-bin gzip tar kmod
 cat /proc/sys/fs/binfmt_misc/qemu-aarch64
 ```
 
@@ -50,8 +50,22 @@ The image is `[OS]/out/jeneros-green_<version>.raw`. The version comes from VERS
 2. Test only on a spare microSD. Confirm the card identity before imaging. Connect Ethernet. For optional boot diagnostics, capture ttyS2 at 1500000 baud, 8N1. Check that U-Boot loads extlinux, Image, initrd and the Green tree. The kernel needs gpt. Check SD detection and Ethernet with the Debian kernel.
 3. Test both card choices above. Check green-card@prepare.service, the private runtime file permissions and unmounting. Check that logs, serial and API replies contain no code. Test the SSH toggle and confirm there is no key or automatic login before setup.
 4. Check `findmnt /usr`, `veritysetup status green-usr`, `lsblk` and `df -h /`. The initramfs reads green.usrhash from extlinux and opens partitions 2 and 3 on the root card. Check that a damaged test copy fails to mount. The build verifies the hash before packing. Boot and root growth work in QEMU and on one board. Anyone who can replace the boot files can replace the hash too.
-5. Check that Settings explains why updates are off. No PC transfers, timer, update helper or rollback service belong here. The API refuses checks, installs and rollback. There is one OS slot. Safe A/B switching with this U-Boot remains unproven.
+5. Check that Settings explains why updates are off. No PC transfers, timer, update helper or rollback service belong here. The API refuses checks, installs and rollback. There is one OS slot. See the two-copy layout below.
 6. All 14 app.json files already list arm64. On 2026-12-22 the registries listed linux/arm64 for every service image they use. Only notes was installed and opened, in QEMU. Still test audiobooks, docs, drive, flows, home, monitor, music, news, notes, pdf, photos, recipes, relay and tv. Test Incus and app memory use on the 4 GB board.
+
+## Safe updates: the two-copy test layout
+
+**Emulator only, never started on a real Green, and off in normal images.** Build it with `GREEN_AB=1` added to the build command. There is no download or signature check yet, so nothing in the dashboard uses it.
+
+* The card holds two system copies, a and b. The second one gets its space on the first start. Files, settings and apps are shared.
+* `green-slot install <folder>` writes the unused copy, checks it by reading it back, and gives it two starts.
+* U-Boot runs `boot.cmd` before Linux. It takes one start off the count and saves that before it tries the new copy. The count and the name of the good copy sit in one checksummed sector, so a power cut leaves the old or the new choice.
+* When the dashboard answers, the new copy becomes the good one. Otherwise the box restarts, and after two failed starts it goes back by itself.
+* If the kernel hangs completely, someone has to unplug the power, twice at most. A hardware watchdog could do that later.
+
+Tried on 2026-12-23 with U-Boot 2025.01 in QEMU: a good update, a wrong checksum, a broken initrd, a damaged system, a kernel that hangs, a dashboard that never answers and a power cut during an install. The Green has U-Boot 2023.07.02, which was only checked for having the same commands. After those runs only the packing step changed: it now sets `rootwait=60`, which the tests had set by hand on the card.
+
+To repeat it, build QEMU's U-Boot (`qemu_arm64_defconfig`) with MMC_PCI, MMC_SDHCI and CMD_MMC on, SDMA off, PREBOOT "pci enum" and BOOTCOMMAND "bootflow scan -b mmc". Then start the image with `UBOOT=<u-boot.bin>` and `qemu-boot.sh`, run `qemu-test.py <folder> setup check` and `qemu-copies.py`.
 
 ## Plain Debian 13 on Green
 
