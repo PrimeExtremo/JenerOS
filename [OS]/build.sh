@@ -33,6 +33,15 @@ BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
     BUILD_DATE=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)
 fi
+case "${RELEASE:-}" in ''|0|1) ;; *) echo 'RELEASE must be 1 for a release, or empty for a dev build.' >&2; exit 1 ;; esac
+if [ "${RELEASE:-}" = 1 ] && [ "${BROKEN:-}" = 1 ]; then
+    echo 'A release cannot be a BROKEN build. Use a dev build to test rollback.' >&2
+    exit 1
+fi
+if [ "${RELEASE:-}" = 1 ] && [ "${TEST_SSH:-}" = 1 ]; then
+    # Release-like, but with a login key inside: never signed, never in the release folder.
+    UPDATES_DIR="$HOME/jeneros-test-only/$VERSION"
+fi
 if [ "${RELEASE:-}" = 1 ]; then
     UPDATES_DIR="${UPDATES_DIR:-$HOME/jeneros-release/$VERSION}"
     UPDATE_URL="${UPDATE_URL:-https://github.com/PrimeExtremo/JenerOS/releases/latest/download/}"
@@ -40,13 +49,13 @@ if [ "${RELEASE:-}" = 1 ]; then
 else
     UPDATES_DIR="${UPDATES_DIR:-$HOME/jeneros-updates}"
     UPDATE_URL="${UPDATE_URL:-http://192.168.27.132:8000/}"
-    MKOSI_EXTRA=""
+    MKOSI_EXTRA="--autologin=yes"
 fi
 OUT="$OS/out"
 # Signing is deliberately provisioned by the maintainer, never by a build.
 # Missing keys must stop a release instead of silently creating a new identity.
 VERIFY=no
-if [ "${RELEASE:-}" = 1 ]; then
+if [ "${RELEASE:-}" = 1 ] && [ "${TEST_SSH:-}" != 1 ]; then
     VERIFY=yes
     SIGNING_HOME="$HOME/.jeneros-signing"
     SIGNING_KEY=$(cat "$SIGNING_HOME/signing-key")
