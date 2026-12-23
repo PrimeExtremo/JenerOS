@@ -61,11 +61,30 @@ The image is `[OS]/out/jeneros-green_<version>.raw`. The version comes from VERS
 * `green-slot install <folder>` writes the unused copy, checks it by reading it back, and gives it two starts.
 * U-Boot runs `boot.cmd` before Linux. It takes one start off the count and saves that before it tries the new copy. The count and the name of the good copy sit in one checksummed sector, so a power cut leaves the old or the new choice.
 * When the dashboard answers, the new copy becomes the good one. Otherwise the box restarts, and after two failed starts it goes back by itself.
-* If the kernel hangs completely, someone has to unplug the power, twice at most. A hardware watchdog could do that later.
+* If the kernel hangs completely before systemd starts, someone has to unplug the power, twice at most. After that point the watchdog below should restart it.
 
 Tried on 2026-12-23 with U-Boot 2025.01 in QEMU: a good update, a wrong checksum, a broken initrd, a damaged system, a kernel that hangs, a dashboard that never answers and a power cut during an install. The Green has U-Boot 2023.07.02, which was only checked for having the same commands. After those runs only the packing step changed: it now sets `rootwait=60`, which the tests had set by hand on the card.
 
 To repeat it, build QEMU's U-Boot (`qemu_arm64_defconfig`) with MMC_PCI, MMC_SDHCI and CMD_MMC on, SDMA off, PREBOOT "pci enum" and BOOTCOMMAND "bootflow scan -b mmc". Then start the image with `UBOOT=<u-boot.bin>` and `qemu-boot.sh`, run `qemu-test.py <folder> setup check` and `qemu-copies.py`.
+
+### Watchdog design
+
+The Green's chip has a timer that restarts the board when nothing resets it. This is what the sources say. **None of it has run on a real Green.**
+
+* The board tree has `watchdog@fe600000` (`snps,dw-wdt`), not disabled. Debian ships the driver, `dw_wdt`, as a module that loads by itself. The timer's clock should be 24 MHz, so it can count at most about 89 seconds.
+* The Green's U-Boot has no watchdog driver and no `wdt` command. It does have `mw`, which writes to a hardware address.
+
+**Step 1, in the two-copy layout only.** systemd resets the timer (`RuntimeWatchdogSec=3min`). For times longer than the chip can count, the kernel resets it in between. This covers a crash or hang after systemd starts. In QEMU, with a different watchdog (i6300ESB) and a one-minute limit, a crashed kernel restarted by itself. The same crash without the setting stayed dead.
+
+**Step 2, not written.** Only U-Boot can cover a kernel that hangs before systemd. Before `booti`, and only for a copy on trial, `boot.cmd` would write `mw.l 0xfe600004 0xff` (longest time), `mw.l 0xfe600000 1` (on) and `mw.l 0xfe60000c 0x76` (start counting). The driver must then load in the initrd, because the kernel only takes over a running timer once its driver is there. A later hang is covered only if `watchdog.open_timeout` is set too. Otherwise the kernel keeps resetting the timer for a system that never comes up.
+
+Risks to settle on a real board first, with the serial cable connected:
+
+* A start that takes longer than 89 seconds to load the driver would restart a healthy new copy, twice, and reject it. Measure the time first.
+* The timer probably cannot be switched off again without a reset, and this tree gives Linux no reset line for it.
+* It is unproven that this timer resets the whole board, that its clocks run in U-Boot, and that the card starts cleanly after such a reset.
+* A wrong address in `mw` can hang the board. The start is counted before that, so unplugging the power still leads back to the good copy.
+* Never arm it for the good copy. A slow card could then restart the box forever.
 
 ## Damaged cards
 

@@ -27,6 +27,10 @@ if [ -f /usr/lib/jeneros/green-slot ]; then
     # Do not erase it first: that held up the whole start for minutes.
     mkdir -p "$U/systemd-repart.service.d"
     printf '[Service]\nExecStart=\nExecStart=/usr/bin/systemd-repart --dry-run=no --discard=no\n' > "$U/systemd-repart.service.d/discard.conf"
+    # Bring a frozen system back. The chip itself counts at most about 89 seconds,
+    # and the kernel feeds it in between, so slow card writes are safe.
+    mkdir -p /usr/lib/systemd/system.conf.d
+    printf '[Manager]\nRuntimeWatchdogSec=3min\n' > /usr/lib/systemd/system.conf.d/green.conf
     n=10
     for part in 'usr-arm64 a 4096' 'usr-arm64 b 4096' 'usr-arm64-verity a 128' 'usr-arm64-verity b 128'; do
         set -- $part
