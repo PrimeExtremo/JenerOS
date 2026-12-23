@@ -21,6 +21,9 @@ sed -i '/jeneros-health/d; /jeneros-update/d' /usr/lib/systemd/system-preset/10-
 if [ -f /usr/lib/jeneros/green-slot ]; then
     chmod 0755 /usr/lib/jeneros/green-slot
     install -m644 /usr/lib/jeneros/green-slot.service "$U/"
+    mkdir -p "$U/incus.service.d" "$U/green-card@.service.d"
+    printf '[Unit]\nRequires=green-slot.service\nAfter=green-slot.service\n' > "$U/incus.service.d/green.conf"
+    printf '[Service]\nTimeoutStartSec=35\nExecStart=\nExecStart=/usr/bin/flock -w 15 /usr/lib/jeneros/green-slot /usr/lib/jeneros/card-setup %%i\n' > "$U/green-card@.service.d/lock.conf"
     mkdir -p "$U/sysinit.target.wants"
     ln -sf ../green-slot.service "$U/sysinit.target.wants/green-slot.service"
     # Room for the second copy is made on first boot, after the growing root.

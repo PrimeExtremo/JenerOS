@@ -58,25 +58,24 @@ The image is `[OS]/out/jeneros-green_<version>.raw`. The version comes from VERS
 **Emulator only, never started on a real Green, and off in normal images.** Build it with `GREEN_AB=1` added to the build command. There is no download or signature check yet, so nothing in the dashboard uses it.
 
 * The card holds two system copies, a and b. The second one gets its space on the first start. Files, settings and apps are shared.
-* `green-slot install <folder>` writes the unused copy, checks it by reading it back, and gives it two starts.
+* `green-slot install <folder>` checks the unmounted FAT partition with fsck.vfat while setup waits its turn. It saves the running good copy in the counter and flushes /good.env before clearing the recovery sector and replacing the unused copy. It reads the new files back before offering two starts.
+* If U-Boot skipped unreadable start files, install adopts the running copy and repairs the broken one. An unaccepted trial cannot install.
+* `green-slot back` gives the other copy two starts. Run it from the good copy. The other copy needs args.env, Image, initrd and green.dtb. Restart to try it.
 * U-Boot runs `boot.cmd` before Linux. It takes one start off the count and saves that before it tries the new copy. The count and the name of the good copy sit in one checksummed sector, so a power cut leaves the old or the new choice.
-* When the dashboard answers, the new copy becomes the good one. Otherwise the box restarts, and after two failed starts it goes back by itself.
+* A trial needs a local dashboard response and a wired network device. No cable or address is needed. Health tries up to 140 times, stopping new attempts after 280 seconds. Incus waits for acceptance before opening the app database.
+* At acceptance, sector 9207809 gets a checksummed choice for the previous copy if all four start files are present. Outside a trial, if verity or the /usr mount fails, the initrd checks that choice, copies it to sector 9207808, syncs, clears the spare, syncs and restarts. It cannot switch back again on the same spare.
 * If the kernel hangs completely before systemd starts, someone has to unplug the power, twice at most. After that point the watchdog below should restart it.
 
-Tried on 2026-12-23 with U-Boot 2025.01 in QEMU: a good update, a wrong checksum, a broken initrd, a damaged system, a kernel that hangs, a dashboard that never answers and a power cut during an install. The Green has U-Boot 2023.07.02, which was only checked for having the same commands. After those runs only the packing step changed: it now sets `rootwait=60`, which the tests had set by hand on the card.
+Earlier QEMU checks used U-Boot 2025.01. The old wrong-checksum case could pass for an unrelated error. The revised checks require a changed hash and a failure from veritysetup verify. The new cases cover a blocked Ethernet driver, back, missing start files and a broken verity header. These changes have only had local file checks. The new emulator cases have not run.
 
 To repeat it, build QEMU's U-Boot (`qemu_arm64_defconfig`) with MMC_PCI, MMC_SDHCI and CMD_MMC on, SDMA off, PREBOOT "pci enum" and BOOTCOMMAND "bootflow scan -b mmc". Then start the image with `UBOOT=<u-boot.bin>` and `qemu-boot.sh`, run `qemu-test.py <folder> setup check` and `qemu-copies.py`.
 
 ### Known gaps, to fix before anyone uses it
 
-A code review on 2026-12-23 found these. None is fixed yet.
-
-* A new copy without a working network driver still counts as good, because the check only asks the box itself. Nobody could reach it, and there is no command to go back.
-* The new copy starts the app engine before it is accepted. If its database format is newer, the old copy may not be able to start apps after going back.
-* `/good.env` can name the wrong copy after a power cut at the wrong moment. That matters only if the checksummed sector is damaged later too. Write it again before each install.
-* If the good copy's start files are unreadable, U-Boot starts the other copy, but `green-slot install` then refuses to repair the broken one.
-* If the good copy's system is damaged, the box restarts forever instead of trying the other copy.
-* The wrong-checksum test accepts any failed install, also one that failed for another reason.
+* The Green uses U-Boot 2023.07.02. Its commands were checked, but the countdown, recovery and watchdog still need real hardware tests.
+* A device can exist without working network access. The check does not test a cable, DHCP or access from a phone.
+* Recovery needs a saved spare. It cannot fix two damaged copies, a lost boot script or a failed card. The write order assumes completed sector writes survive a sync.
+* Going back does not undo changes to shared app data after acceptance. Updates still need trusted local files.
 
 ### Watchdog design
 

@@ -4,6 +4,13 @@ case "$1" in prereqs) exit 0 ;; esac
 . /usr/share/initramfs-tools/hook-functions
 copy_exec "$(command -v veritysetup)" /sbin/veritysetup
 copy_exec "$(command -v dmsetup)" /sbin/dmsetup
+if [ -f /usr/lib/jeneros/green-slot ]; then
+    # Only accept a complete, checksummed spare.
+    for slot in a b; do
+        printf 'good=%s\nleft=0\ntry=none\n' "$slot" | mkenvimage -s 512 -o "$DESTDIR/ready-$slot" -
+    done
+    copy_exec "$(command -v cmp)" /bin/cmp
+fi
 rules=/usr/lib/udev/rules.d
 mkdir -p "$DESTDIR$rules"
 for rule in 55-dm.rules 95-dm-notify.rules 60-persistent-storage-dm.rules; do

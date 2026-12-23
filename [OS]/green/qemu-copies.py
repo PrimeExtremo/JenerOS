@@ -3,7 +3,7 @@
 
 First: UBOOT=<u-boot.bin> CODE=<six digits> qemu-boot.sh <image>, then qemu-test.py <folder> setup check
 Usage: qemu-copies.py <folder> <update folder> <u-boot.bin> [resume [late]]
-resume: the card already runs copy b. late: only the last two cases.
+resume: the card already runs copy b. late: skip the early crash cases.
 Works in QEMU only. The countdown on the real Green needs its own test.
 """
 import json, os, re, shutil, stat, subprocess, sys, time
@@ -60,7 +60,7 @@ def came_back(old, limit=600):
     return ok("the box came back", False)
 
 
-FACTS = r"""for i in $(seq 100); do [ "$(systemctl show -p ActiveState --value green-slot.service)" = activating ] || break; sleep 2; done
+FACTS = r"""for i in $(seq 155); do [ "$(systemctl show -p ActiveState --value green-slot.service)" = activating ] || break; sleep 2; done
 echo "$(tr ' ' '\n' < /proc/cmdline | sed -n s/green.slot=//p) $(dd if=/dev/mmcblk0 bs=512 skip=9207808 count=1 status=none | tail -c +5 | tr '\0' '\n' | grep = | sort | cut -d= -f2 | tr '\n' ' ')" """
 
 
@@ -106,8 +106,7 @@ def start():
     subprocess.run(["bash", f"{here}/qemu-boot.sh", "-"], env=dict(os.environ, KEEP="1", UBOOT=uboot), check=True, stdout=subprocess.DEVNULL)
 
 
-def offer(folder, copy="a", damage=False):
-    """Put an update on the switched-off card the way green-slot install leaves it. Much faster than the emulated card."""
+def shutdown():
     run("systemctl poweroff")
     end = time.time() + 180
     while subprocess.run(["systemctl", "--user", "-q", "is-active", "greenvm"]).returncode == 0 and time.time() < end:
@@ -115,6 +114,13 @@ def offer(folder, copy="a", damage=False):
     if not ok("switched off", time.time() < end):
         subprocess.run(["systemctl", "--user", "kill", "-s", "KILL", "greenvm"])
         time.sleep(2)
+    if subprocess.run(["systemctl", "--user", "-q", "is-active", "greenvm"]).returncode == 0:
+        sys.exit("The card is still in use.")
+
+
+def offer(folder, copy="a", damage=False, extra=""):
+    """Stage a trial on the switched-off card."""
+    shutdown()
     sd, fat = f"{work}/sd.raw", f"{work}/sd.raw@@16M"
     table = json.loads(subprocess.run(["/usr/sbin/sfdisk", "-J", sd], check=True, capture_output=True, text=True).stdout)
     at = {p.get("name"): p["start"] for p in table["partitiontable"]["partitions"]}
@@ -127,7 +133,7 @@ def offer(folder, copy="a", damage=False):
     with open(f"{folder}/usrhash") as f:
         args = re.sub(r"green\.usrhash=\w+", "green.usrhash=" + f.read().strip(), args)
     with open(f"{work}/args.new", "w") as f:
-        f.write(args)
+        f.write(args.rstrip() + extra + "\n")
     subprocess.run(["mmd", "-D", "s", "-i", fat, f"::/{copy}"], capture_output=True, stdin=subprocess.DEVNULL)
     for name in ("Image", "initrd", "green.dtb"):
         subprocess.run(["mcopy", "-o", "-i", fat, f"{folder}/{name}", f"::/{copy}/{name}"], check=True)
@@ -172,8 +178,17 @@ else:
         state("copy b is still used later", "b b 0")
 
     print("== wrong checksum")
-    run("printf '%064d\\n' 0 > \"$(eval echo ~$SUDO_USER)/up/usrhash\"")
-    ok("is refused", install().returncode != 0)
+    changed = run(r"""set -e
+file="$(eval echo ~$SUDO_USER)/up/usrhash"
+old=$(cat "$file")
+[[ $old =~ ^[0-9a-f]{64}$ ]]
+printf '%064d\n' 0 > "$file"
+new=$(cat "$file")
+[[ $new != "$old" && $new =~ ^0{64}$ ]]""")
+    if ok("changed the checksum", changed.returncode == 0, changed.stderr):
+        r = install()
+        ok("veritysetup rejected the checksum", r.returncode == 1 and
+           "veritysetup verify failed" in r.stderr.splitlines(), r.stderr[-300:])
     restart()
     state("copy b is unaffected", "b b 0")
 
@@ -210,6 +225,15 @@ if "late" not in sys.argv:
     came_back("")
     state("third start is copy b", "b b 0", "a")
 
+print("== trial without the virtual Ethernet driver")
+offer(update, extra=" module_blacklist=virtio_net")
+end = time.time() + 1200
+while time.time() < end and serial_starts("b") == 0:
+    time.sleep(5)
+came_back("")
+state("missing driver sends us back to b", "b b 0", "a")
+ok("two starts without Ethernet", serial_starts("a") == 2)
+
 print("== dashboard never answers")
 v = variant("no-dashboard")
 os.unlink(f"{v}/usr.fs")
@@ -239,6 +263,43 @@ if ok("update files are still on the box", run("test -s \"$(eval echo ~$SUDO_USE
     ok("a later update still works", install().returncode == 0)
     restart()
     state("copy a runs and is kept", "a a 0")
+
+    print("== try the previous copy")
+    if not ok("back accepted", run("/usr/lib/jeneros/green-slot back").returncode == 0):
+        sys.exit(1)
+    state("two starts for b", "a a 2", "b")
+    restart()
+    if not state("back to b", "b b 0"):
+        sys.exit(1)
+
+    print("== missing start file")
+    shutdown()
+    subprocess.run(["mdel", "-i", f"{work}/sd.raw@@16M", "::/b/Image"], check=True)
+    start()
+    came_back("")
+    if not state("a runs while b is marked good", "a b 0"):
+        sys.exit(1)
+    ok("no trial flag", run("! grep -qw green.trial=1 /proc/cmdline").returncode == 0)
+    if not ok("repair b", install().returncode == 0):
+        sys.exit(1)
+    state("a is good during repair", "a a 2", "b")
+    restart()
+    if not state("repaired b accepted", "b b 0"):
+        sys.exit(1)
+
+    print("== good copy cannot open /usr")
+    shutdown()
+    sd = f"{work}/sd.raw"
+    table = json.loads(subprocess.check_output(["/usr/sbin/sfdisk", "-J", sd]))
+    tree = next(p["start"] for p in table["partitiontable"]["partitions"] if p.get("name") == "green-hash-b")
+    with open(sd, "r+b") as card:
+        card.seek(tree * 512)
+        card.write(bytes(4096))
+    start()
+    came_back("")
+    state("a takes over", "a a 0")
+    ok("one failed start then a", serial_starts("b") == serial_starts("a") == 1)
+    ok("spare consumed", run("dd if=/dev/mmcblk0 bs=512 skip=9207809 count=1 status=none | cmp -n 512 - /dev/zero").returncode == 0)
 
 print(f"\n{len(bad)} failed" + "".join("\n  - " + b for b in bad))
 sys.exit(bool(bad))

@@ -24,6 +24,17 @@ if [ -n "$slot" ]; then
     done
     [ -b "$data" ] && [ -b "$tree" ] || fail "Cannot find system copy $slot"
 fi
-/sbin/veritysetup open "$data" green-usr "$tree" "$hash" || { panic "Cannot open /usr with veritysetup"; exit 1; }
-mount -t ext4 -o ro,noload /dev/mapper/green-usr "${rootmnt}/usr" || { panic "Cannot mount /usr"; exit 1; }
+recover() {
+    case " $cmdline " in *" green.trial=1 "*) return 1 ;; esac
+    case "$slot" in a) other=b ;; b) other=a ;; *) return 1 ;; esac
+    card=${base%p}
+    dd if="$card" of=/run/spare bs=512 skip=9207809 count=1 &&
+        cmp /run/spare "/ready-$other" &&
+        dd if=/run/spare of="$card" bs=512 seek=9207808 conv=notrunc &&
+        sync &&
+        dd if=/dev/zero of="$card" bs=512 count=1 seek=9207809 conv=notrunc &&
+        sync && reboot -f
+}
+/sbin/veritysetup open "$data" green-usr "$tree" "$hash" || { [ -z "$slot" ] || recover; panic "Cannot open /usr with veritysetup"; exit 1; }
+mount -t ext4 -o ro,noload /dev/mapper/green-usr "${rootmnt}/usr" || { [ -z "$slot" ] || recover; panic "Cannot mount /usr"; exit 1; }
 exit 0
