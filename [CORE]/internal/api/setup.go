@@ -73,11 +73,16 @@ func registerSetup(mux *http.ServeMux, m *setup.Manager, now func() time.Time) {
 		}
 		if err := m.Submit(req); err != nil {
 			code := http.StatusInternalServerError
+			if errors.Is(err, setup.ErrCode) {
+				// The page asks for the new code instead of starting over.
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error(), "reason": "code"})
+				return
+			}
 			var invalid setup.ValidationError
 			if errors.As(err, &invalid) {
 				code = http.StatusBadRequest
 			}
-			if errors.Is(err, setup.ErrCode) || errors.Is(err, setup.ErrDone) {
+			if errors.Is(err, setup.ErrDone) {
 				code = http.StatusForbidden
 			}
 			if errors.Is(err, setup.ErrBusy) {

@@ -35,6 +35,22 @@ window.addEventListener('load', async () => {
     input.click(); assert(input.checked, 'Box activation toggles consent');
     document.querySelector('.privacy-choice > span:last-child').click(); assert(!input.checked, 'Text activation toggles the same input');
     input.focus(); assert(document.activeElement === input, 'Native checkbox remains keyboard focusable');
+    // Enter in the timezone search moves to the list; it must never submit setup.
+    let sent = 0, reply = { status: 403, body: { error: 'no', reason: 'code' } };
+    const real = window.fetch;
+    window.fetch = (url, options) => { if (options?.method !== 'POST') return url === '/api/setup/status' && reply.done ? Promise.resolve(new Response('{"state":"done"}')) : real(url, options); sent++; return Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status })); };
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    $('zoneSearch').dispatchEvent(enter); assert(enter.defaultPrevented && !sent, 'Enter in the timezone search does not submit');
+    // An old link: the answers stay, and the code field appears.
+    input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); $('next').click(); await delay(500);
+    $('username').value = 'jener'; $('password').value = $('passwordConfirm').value = 'long enough'; $('username').dispatchEvent(new Event('input', { bubbles: true }));
+    $('next').click(); await delay(500);
+    assert(sent === 1 && !$('codeField').hidden && visible($('setupCode')) && document.activeElement === $('setupCode') && $('setupCode').value === '', 'A refused code asks for the new one');
+    assert($('username').value === 'jener' && $('password').value === 'long enough', 'Answers are kept');
+    $('setupCode').value = '654321'; $('setupCode').dispatchEvent(new Event('input', { bubbles: true })); reply = { status: 202, body: {}, done: true };
+    $('next').click(); await delay(500); $('next').click();
+    for (let i = 0; i < 400 && $('doneAddress').hasAttribute('href'); i++) await delay(10);
+    assert(sent === 2 && ['dashboardLink', 'filesLink', 'storeLink'].every(id => $(id).getAttribute('href').startsWith('/login')) && !$('doneAddress').hasAttribute('href') && $('doneAddress').textContent.includes('192.168.1.20'), "The box's own screen stays on its own address");
     parent.postMessage({ok:true}, '*');
   } catch (error) { parent.postMessage({error:error.message}, '*'); }
 });

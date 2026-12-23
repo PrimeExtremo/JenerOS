@@ -41,4 +41,9 @@ element('password').value = '12345678'; element('passwordConfirm').value = 'diff
 assert.equal(element('passwordConfirmError').hidden, false); assert.equal(element('next').attributes['aria-disabled'], 'true');
 element('passwordConfirm').value = '12345678'; test.validate();
 assert.equal(element('passwordConfirmError').hidden, true); assert.equal(element('next').attributes['aria-disabled'], 'false');
+// Browsers read pattern with the v flag, where a bare dash makes the whole rule invalid and ignored.
+for (const file of ['setup.html', 'storage.js']) for (const [, raw] of fs.readFileSync('[DASHBOARD]/' + file, 'utf8').matchAll(/pattern="([^"]+)"/g)) {
+  const rule = new RegExp('^(?:' + raw.replace(/\\\\/g, '\\') + ')$', 'v');
+  if (raw.includes('a-z')) { assert.ok(rule.test('my-box')); assert.ok(!rule.test('Bad_Name!')); }
+}
 console.log('Wizard checks passed: consent, reserved names, live field errors, password limits, Unicode and confirmation.');

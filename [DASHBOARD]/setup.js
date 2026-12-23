@@ -266,6 +266,16 @@
     try {
       const res = await fetch('/api/setup', { method: 'POST', headers: { 'X-JenerOS': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
       if (res.status === 409) { submitted = true; $('password').value = ''; $('passwordConfirm').value = ''; return; }
+      if (res.status === 403) {
+        const body = await res.json().catch(() => ({}));
+        if (body.reason === 'code') {
+          // An old link carried an old code. Keep the answers and ask for the new one.
+          code = ''; $('setupCode').value = ''; $('codeField').hidden = false; $('setupCode').required = true;
+          busy = false; step = 0; show(false); renderPhone();
+          error('That code is no longer valid. Type the code your box shows now.');
+          $('setupCode').focus(); return;
+        }
+      }
       if (!res.ok) { const body = await res.json(); throw new Error(body.error || "Couldn't start setup. Try again."); }
       submitted = true;
       // Release form-held passwords as soon as the request is accepted.
@@ -290,10 +300,13 @@
     const address = ip ? BoxUI.address(ip) : location.origin;
     const reqAddress = $('address').value.split('/')[0];
     const base = document.querySelector('[name="networkMode"]:checked').value === 'fixed' && reqAddress ? BoxUI.address(reqAddress) : address;
-    $('doneAddress').textContent = base; $('doneAddress').href = base + '/login';
-    $('dashboardLink').href = base + '/login';
-    $('filesLink').href = base + '/login?next=%2F%23%2Ffiles';
-    $('storeLink').href = base + '/login?next=%2F%23%2Fapps';
+    // The box's own screen cannot pass the certificate warning, so it stays here.
+    const here = BoxUI.local ? '' : base;
+    $('doneAddress').textContent = base;
+    if (BoxUI.local) $('doneAddress').removeAttribute('href'); else $('doneAddress').href = base + '/login';
+    $('dashboardLink').href = here + '/login';
+    $('filesLink').href = here + '/login?next=%2F%23%2Ffiles';
+    $('storeLink').href = here + '/login?next=%2F%23%2Fapps';
   }
   async function load() {
     try {

@@ -76,6 +76,10 @@ func TestSetupRequiresCodeAndHeader(t *testing.T) {
 			if res.Code != 403 {
 				t.Fatalf("got %d, want 403", res.Code)
 			}
+			// The page asks for a new code only when the code was the problem.
+			if got := strings.Contains(res.Body.String(), `"reason":"code"`); got != (tc != "missing header") {
+				t.Fatalf("reason: %s", res.Body.String())
+			}
 			if _, err := os.Stat(p.Request); !os.IsNotExist(err) {
 				t.Fatal("unauthorized request queued")
 			}
