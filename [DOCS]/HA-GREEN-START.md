@@ -26,7 +26,7 @@ You do not need a screen or keyboard on the Green. You do everything in the brow
 3. Choose your card. The size shown is a little less than the size printed on the card.
 4. Start writing. Wait until the program has also checked the card.
 
-**If Windows asks to format a drive, press Cancel.** It can ask more than once, also in the next step. That is normal.
+**If Windows asks to format a drive, press Cancel.** It can ask more than once, also in the next step. That is normal. After writing, never format, clean or initialize the card, and don't change it in Disk Management. That can stop it from starting.
 
 ## 2. Choose a setup code
 
@@ -79,6 +79,8 @@ Your old system should then start from the internal storage. Your JenerOS files 
 
 **You forgot your password.** There is no reset yet. You have to write the card again and repeat step 2. **That erases your JenerOS files and apps.**
 
+**The page doesn't come back after a restart.** Wait ten minutes. Then unplug the power, wait ten seconds and plug it back in.
+
 **You want a newer JenerOS.** Updates are off, so you have to write the card again, **which erases everything on it**. First download your files from each app in the browser. Windows cannot open the part of the card that holds them.
 
 ## What is proven
@@ -92,7 +94,7 @@ The right column was tried on a computer that imitates a Green (an emulator). It
 | Restart and Shut down buttons | Not tried | Yes |
 | Install and open an app | Not tried | Yes, Notes only |
 | Start again after a power cut, with an app | Not tried | Yes |
-| Repair a damaged card at startup | Not tried | Yes, but images up to 0.4.8-green4 don't have it |
+| Repair a damaged card at startup | Not tried | Yes, from image 0.4.8-green5 on |
 | Going back by taking out the card | Not confirmed | Not possible |
 | Updates that undo themselves when they fail | Not tried | Yes, but not in normal images |
 | Running for days, or many apps in 4 GB of memory | Not tried | Not tried |

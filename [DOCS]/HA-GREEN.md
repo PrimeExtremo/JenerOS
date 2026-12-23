@@ -99,7 +99,9 @@ Risks to settle on a real board first, with the serial cable connected:
 
 ## Damaged cards
 
-Up to image 0.4.8-green4 the start files had no repair tool, so a file system damaged by a power cut was never repaired. Now `e2fsck` runs before the card's root is mounted, and it answers its own questions with yes because nobody can. A kernel crash or a failed start restarts the box after 10 seconds. Tried in QEMU with rebuilt start files on a card with deliberate damage: the old ones skipped the check, the new ones repaired it. The plain Debian image had the same gap and passed the same test. No full image has been built with this change yet.
+Up to image 0.4.8-green4 the start files had no repair tool, so a file system damaged by a power cut was never repaired. Now `e2fsck` runs before the card's root is mounted, and it answers its own questions with yes because nobody can. A kernel crash or a failed start restarts the box after 10 seconds. Tried in QEMU with rebuilt start files on a card with deliberate damage: the old ones skipped the check, the new ones repaired it. Image 0.4.8-green5 has the change and passed the same test. The plain Debian image had the same gap, and its start files passed too, but that image has not been built again.
+
+Windows can change the partition table at the start of the card. The kernel option `gpt` lets Linux use the backup table, but that one sits at the end of the image until the first start moves it to the end of the card. A damaged first table has not been tested. Never run Clear-Disk or `diskpart clean` on a finished card: that erases the boot loader.
 
 ## Plain Debian 13 on Green
 
